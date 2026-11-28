@@ -315,3 +315,12 @@ def test_wait_text_exists_in_every_language():
     from device_bus_analyzer import i18n
     for lang in i18n.LANGS:
         assert "{}" in i18n.STR[lang]["run_waited"], lang
+
+
+def test_second_eco_run_is_in_the_spec():
+    import yaml
+    from pathlib import Path
+    spec = yaml.safe_load((Path(__file__).parents[1] / "src/device_bus_analyzer/spec/bshdbus.yaml").read_text())
+    cmds = {c["key"]: c for c in spec["commands"]}
+    assert "205.3 min" in cmds["25/2008"]["evidence"] and "5 of 5 raw runs" in cmds["25/2005"]["evidence"]
+    assert "1 s after the power-on" in cmds["17/1013"]["evidence"]
