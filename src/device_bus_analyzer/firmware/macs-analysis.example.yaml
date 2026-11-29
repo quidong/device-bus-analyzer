@@ -211,6 +211,77 @@ sensor:
     accuracy_decimals: 0
     update_interval: 60s
     lambda: return (float) macs::rec().dropped;
+  # Restzeit wie im Display (2a/2256, bestätigt); im Knitterschutz dessen Restzeit separat
+  - platform: template
+    name: "Restzeit"
+    icon: mdi:timer-sand
+    device_class: duration
+    unit_of_measurement: min
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      if (macs::rec().state != 0x02 || macs::rec().remaining < 0) return {};
+      return (float) macs::rec().remaining;
+  - platform: template
+    name: "Knitterschutz Restzeit"
+    icon: mdi:timer-sand-complete
+    device_class: duration
+    unit_of_measurement: min
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      if (macs::rec().phase != 0x04 || macs::rec().anti_crease < 0) return {};
+      return (float) macs::rec().anti_crease;
+  # ANALYSE: Temperatur und Feuchtemessung aus dem Status des Motor-Inverters (22/3012, angenommen).
+  # Feuchte 0 = kein Messwert (Trommel steht, dreht rückwärts oder die Wäsche berührt die Sensorbügel nicht).
+  - platform: template
+    name: "Temperatur"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°C"
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      if (macs::rec().temperature < 0) return {};
+      return (float) macs::rec().temperature;
+  - platform: template
+    name: "Feuchte A"
+    entity_category: diagnostic
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      if (macs::rec().moisture_a < 0) return {};
+      return (float) macs::rec().moisture_a;
+  - platform: template
+    name: "Feuchte B"
+    entity_category: diagnostic
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      if (macs::rec().moisture_b < 0) return {};
+      return (float) macs::rec().moisture_b;
+  # Zähler aus 2a/2256 Layout 03 (angenommen): kommt beim Einschalten und zu Beginn/Ende des Knitterschutzes
+  - platform: template
+    name: "Betriebsstunden"
+    entity_category: diagnostic
+    state_class: total_increasing
+    unit_of_measurement: h
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: |-
+      if (macs::rec().op_hours_x10 < 0) return {};
+      return macs::rec().op_hours_x10 / 10.0f;
+  - platform: template
+    name: "Programme gesamt"
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      if (macs::rec().programmes < 0) return {};
+      return (float) macs::rec().programmes;
   - platform: wifi_signal
     name: "WLAN-Signal"
     update_interval: 60s
@@ -218,6 +289,14 @@ sensor:
     name: "Laufzeit"
 
 binary_sensor:
+  # Tür: 2a/2252 Byte 6 Bit 1 (angenommen); kurz nach dem Einschalten und im Aus-Zustand unbekannt
+  - platform: template
+    name: "Tür"
+    device_class: door
+    lambda: |-
+      int d = macs::rec().door_open(millis());
+      if (d < 0) return {};
+      return d == 1;
   - platform: template
     name: "Gerät versorgt"
     lambda: return id(v12_raw).state > 9.0;
@@ -232,6 +311,28 @@ binary_sensor:
     lambda: return macs::rec().inverter_seen;
 
 text_sensor:
+  # Programmphase: 2a/2252 Byte 2 (angenommen). "Knitterschutz" = Trocknen und Abkühlen sind vorbei, die Wäsche kann raus.
+  - platform: template
+    name: "Phase"
+    icon: mdi:progress-clock
+    update_interval: 5s
+    lambda: |-
+      if (macs::rec().state != 0x02 && macs::rec().state != 0x04) return std::string("–");
+      switch (macs::rec().phase) {
+        case 0x01: return std::string("Trocknen");
+        case 0x02: return std::string("Abkühlen");
+        case 0x04: return std::string("Knitterschutz");
+        case -1: return {};
+        default: return str_sprintf("unbekannt (0x%02X)", macs::rec().phase);
+      }
+  # ANALYSE: Code, den die Steuerung beim Ende der Trockenphase setzt (2a/2252 Byte 8; 70, 50, 40 gesehen, Bedeutung offen)
+  - platform: template
+    name: "Ende-Code"
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: |-
+      if (macs::rec().end_type < 0) return {};
+      return str_sprintf("%02X", macs::rec().end_type);
   - platform: template
     name: "Zustand"
     icon: mdi:state-machine

@@ -56,11 +56,30 @@ class Recorder {
   int program = -1;         // 22/2a50 Byte 13: Programmnummer
   int last_command = -1;    // 22/2a51 Byte 1: 60 Start, 61 angewählt, 62 Stopp
   bool inverter_seen = false;  // Verkehr vom Motor-Inverter-Board (0x30) gesehen
+  // Werte für Home Assistant (Bedeutung und Status: spec/macs.yaml). -1 = noch nicht gesehen.
+  int phase = -1;           // 2a/2252 Byte 2: 01 Trocknen, 02 Abkühlen, 04 Knitterschutz, 00 keine
+  int door_raw = -1;        // 2a/2252 Byte 6 (Bit 1 = Tür offen; kurz nach dem Einschalten noch nicht gültig)
+  int end_type = -1;        // 2a/2252 Byte 8: gesetzt beim Ende der Trockenphase (70, 50, 40)
+  uint32_t state_first_ms = 0;  // Zeitpunkt der ersten Zustandsmeldung nach dem Start der Platine
+  int remaining = -1;       // 2a/2256 Layout 00 Byte 3: Restzeit in Minuten wie im Display
+  int anti_crease = -1;     // 2a/2256 Layout 05 Byte 2: Restzeit des Knitterschutzes in Minuten
+  long op_hours_x10 = -1;   // 2a/2256 Layout 03 Bytes 2-3: Betriebsstunden in 0,1 h
+  long programmes = -1;     // 2a/2256 Layout 03 Bytes 4-5: Anzahl Programme
+  int temperature = -1;     // 22/3012 Byte 7: Temperatur in °C
+  int drum_speed = -1;      // 22/3012 Bytes 1-2 (untere 15 Bit): Ist-Drehzahl
+  int moisture_a = -1;      // 22/3012 Bytes 14-15: Feuchtemessung Kanal A (Rohwert, 0 = kein Messwert)
+  int moisture_b = -1;      // 22/3012 Bytes 16-17: Feuchtemessung Kanal B
+  // Tür offen? Nur gültig, wenn die Steuerung schon einige Sekunden meldet und nicht aus ist.
+  int door_open(uint32_t now_ms) const {
+    if (door_raw < 0 || state == 0x0B || state_first_ms == 0 || (uint32_t)(now_ms - state_first_ms) < 3000) return -1;
+    return (door_raw & 0x02) ? 1 : 0;
+  }
 
   // Neue UART-Bytes. now_us32 = micros(), now_ms = millis().
   void on_bytes(const std::vector<uint8_t> &bytes, uint32_t now_us32, uint32_t now_ms) {
     tick_(now_us32);
     last_rx_ms_ = now_ms;
+    now_ms_ = now_ms;
     buf_.insert(buf_.end(), bytes.begin(), bytes.end());
     drain_(false);
   }
@@ -122,7 +141,7 @@ class Recorder {
   bool live_ = true;
   std::vector<uint8_t> buf_;
   uint64_t us64_ = 0, prev_burst_us_ = 0;
-  uint32_t last_us32_ = 0, last_rx_ms_ = 0;
+  uint32_t last_us32_ = 0, last_rx_ms_ = 0, now_ms_ = 0;
 
   void tick_(uint32_t now32) {          // 32-Bit-Überlauf (alle 71 min) abfangen
     us64_ += (uint32_t)(now32 - last_us32_);
@@ -185,7 +204,27 @@ class Recorder {
     const uint8_t *data = f + 5;          // Nutzdaten ohne Typ-Byte
     size_t dlen = (size_t) f[3] - 1;
     if (src == 0x30 || dest == 0x30) inverter_seen = true;
-    if (src == 0x22 && dest == 0x2A && type == 0x52 && dlen > 1) state = data[1];
+    if (src == 0x22 && dest == 0x2A && type == 0x52 && dlen > 1) {
+      state = data[1];
+      if (state_first_ms == 0) state_first_ms = now_ms_ ? now_ms_ : 1;
+      if (dlen > 2) phase = data[2];
+      if (dlen > 6) door_raw = data[6];
+      if (dlen > 8) end_type = data[8];
+    }
+    if (src == 0x22 && dest == 0x2A && type == 0x56 && dlen > 1) {
+      if (data[1] == 0x00 && dlen > 3) remaining = data[3];
+      if (data[1] == 0x05 && dlen > 2) anti_crease = data[2];
+      if (data[1] == 0x03 && dlen > 5) {
+        op_hours_x10 = (long) data[2] << 8 | data[3];
+        programmes = (long) data[4] << 8 | data[5];
+      }
+    }
+    if (src == 0x30 && dest == 0x22 && type == 0x12 && dlen > 17) {
+      drum_speed = (data[1] << 8 | data[2]) & 0x7FFF;
+      temperature = data[7];
+      moisture_a = data[14] << 8 | data[15];
+      moisture_b = data[16] << 8 | data[17];
+    }
     if (src == 0x2A && dest == 0x22 && type == 0x50 && dlen > 13) program = data[13];
     if (src == 0x2A && dest == 0x22 && type == 0x51 && dlen > 1) last_command = data[1];
   }

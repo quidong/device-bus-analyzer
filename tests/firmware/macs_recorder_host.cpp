@@ -1,6 +1,7 @@
 // Host harness for src/device_bus_analyzer/firmware/macs_recorder.h. stdin: one command per line:
 //   "<hex>"   -> bytes arrive (one UART callback), time advances 5 ms
 //   "IDLE"    -> 100 ms of silence, then on_idle()
+//   "WAIT <ms>" -> time passes without bytes
 //   "HB"      -> heartbeat line
 //   "BUF <n>" -> use_buffer(n);  "LIVE 0|1" -> set_live();  "FLUSH <n>" -> flush(n)
 // stdout: the log lines the firmware would write, followed by "STATE <state> <program> <last_command> <inverter_seen>".
@@ -14,6 +15,7 @@ int main() {
   std::string line;
   while (std::getline(std::cin, line)) {
     if (line == "IDLE") { us += 100000; ms += 100; r.on_idle(us, ms); continue; }
+    if (line.rfind("WAIT ", 0) == 0) { uint32_t w = std::stoul(line.substr(5)); us += w * 1000; ms += w; continue; }
     if (line == "HB") { r.heartbeat(us, 1800000000LL); continue; }
     if (line.rfind("BUF ", 0) == 0) { r.use_buffer(std::stoul(line.substr(4))); continue; }
     if (line.rfind("LIVE ", 0) == 0) { r.set_live(line.substr(5) == "1"); continue; }
@@ -25,4 +27,7 @@ int main() {
   }
   std::printf("STATE %d %d %d %d pending=%zu buffered=%zu dropped=%u\n", r.state, r.program, r.last_command,
               (int) r.inverter_seen, r.pending(), r.buffered(), (unsigned) r.dropped);
+  std::printf("VALUES phase=%d door=%d end=%d remaining=%d anticrease=%d hours10=%ld programmes=%ld temp=%d speed=%d moist=%d,%d\n",
+              r.phase, r.door_open(ms), r.end_type, r.remaining, r.anti_crease, r.op_hours_x10, r.programmes,
+              r.temperature, r.drum_speed, r.moisture_a, r.moisture_b);
 }

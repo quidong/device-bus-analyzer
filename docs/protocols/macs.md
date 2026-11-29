@@ -109,6 +109,13 @@ set point, so the set point alone is no sign of a run)
 * byte 8 of `2a/2252`: `50` and `70` are set at the start of the anti-crease phase, before the door is opened; the
   drying phase lasted 230 ± 2 min in all three complete runs (probably a time limit), so what `50`/`70` mean is open
 
+## Home Assistant
+The example firmware (`firmware/macs-analysis.example.yaml`) exposes what is understood so far: state, programme number,
+programme phase (drying / cooling / anti-crease), remaining time as on the display, anti-crease remaining time, door,
+temperature, both moisture channels, operating hours, programme counter and the end code of byte 8. "Done" is best taken
+from the start of the anti-crease phase: drying and cooling are over and the laundry can be taken out. The appliance's
+power draw is a poor signal for this: the compressor stops when cooling starts, about 40 min before that point.
+
 ## Counters
 `2a/2256` layout `03`, sent at power-on and at the start and end of the anti-crease phase, carries the operating hours in
 0.1 h (bytes 2-3) and the number of programmes run (bytes 4-5). Both grew exactly with the recorded runs.

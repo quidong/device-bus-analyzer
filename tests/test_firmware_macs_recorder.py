@@ -168,3 +168,33 @@ def test_zero_length_disturbance_does_not_swallow_the_next_frame(harness):
     frames = [f for b in bursts for f in m.parse_burst(b)[0] if f.crc_ok]
     assert [(f.ds, f.cmd) for f in frames] == [(0x22, 0x3012)]
     assert real in bursts                                   # the real frame is one burst, not split behind a fake one
+
+
+def _values(st_line):
+    return dict(kv.split("=") for kv in st_line.split()[1:])
+
+
+def _run_values(harness, lines):
+    _, out, _ = run(harness, lines)
+    return _values([x for x in out if x.startswith("VALUES")][-1])
+
+
+def test_values_for_home_assistant(harness):
+    state = with_ack(msg(0x2A, 0x22, "52 03 02 04 00 00 05 41 00 50"))          # running, anti-crease, door closed
+    rem = with_ack(msg(0x2A, 0x22, "56 03 00 00 ad 00 cb"))                       # remaining 173 min
+    ac = with_ack(msg(0x2A, 0x22, "56 03 05 1d"))                                 # anti-crease 29 min
+    cnt = with_ack(msg(0x2A, 0x22, "56 03 03 1e 25 00 f9"))                       # 771.7 h, 249 programmes
+    drum = with_ack(msg(0x22, 0x30, "12 03 8a c9 0a c8 00 00 28 01 90 00 76 00 00 00 79 00 7a"))
+    v = _run_values(harness, [state.hex(), "IDLE", rem.hex(), "IDLE", ac.hex(), "IDLE", cnt.hex(), "IDLE",
+                              drum.hex(), "IDLE", "WAIT 4000"])
+    assert v == {"phase": "4", "door": "0", "end": "80", "remaining": "173", "anticrease": "29", "hours10": "7717",
+                 "programmes": "249", "temp": "40", "speed": "2761", "moist": "121,122"}
+
+
+def test_door_is_not_reported_right_after_power_on_or_while_off(harness):
+    booting = with_ack(msg(0x2A, 0x22, "52 03 01 00 00 00 00 43 00 00"))         # bit 1 set while starting up
+    open_ = with_ack(msg(0x2A, 0x22, "52 03 01 00 00 00 00 43 00 00"))
+    off = with_ack(msg(0x2A, 0x22, "52 03 0b 00 00 00 00 43 00 00"))
+    assert _run_values(harness, [booting.hex(), "IDLE"])["door"] == "-1"
+    assert _run_values(harness, [booting.hex(), "IDLE", "WAIT 4000", open_.hex(), "IDLE"])["door"] == "1"
+    assert _run_values(harness, [booting.hex(), "IDLE", "WAIT 4000", off.hex(), "IDLE"])["door"] == "-1"
