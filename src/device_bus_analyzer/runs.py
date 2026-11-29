@@ -207,12 +207,21 @@ def find_runs(db, source_id: int, protocol: str, lock) -> list[dict[str, Any]]:
                     wait_s = end_ts - s["ts"]          # still waiting, or cancelled before it began
                     if not cancelled and (last_ts_all - end_ts) <= gap and marker_ts is None:
                         run_start = end_ts             # still waiting: no programme time yet
+            # Reset pressed during a programme: the module reports "reset" first and the normal end marker about a minute later
+            reset = False
+            rr = rules.get("end", {}).get("reset")
+            if rr:
+                r_ds, r_cmd = _split_key(rr["key"])
+                rb = rr.get("byte", 0)
+                reset = any(len(r["data"]) > rb and r["data"][rb] in rr["values"] for r in db.execute(
+                    "SELECT data FROM frames WHERE source_id=? AND ds=? AND cmd=? AND crc_ok=1 AND ts>=? AND ts<=?",
+                    (source_id, r_ds, r_cmd, s["ts"], end_ts)))
             is_open = marker_ts is None and limit_ts is None and not ended_by_gap and (last_ts_all - end_ts) <= gap
             start_rule = fallback if s.get("fallback") else rules["start"]
             runs.append({
                 "id": s["id"], "start_ts": s["ts"], "end_ts": end_ts,
                 "duration_s": round(end_ts - run_start, 1) if not cancelled else round(end_ts - s["ts"], 1),
-                "wait_s": round(wait_s, 1), "run_start_ts": run_start if not cancelled else None,
+                "wait_s": round(wait_s, 1), "reset": reset, "run_start_ts": run_start if not cancelled else None,
                 "from_ts": max(s["ts"] - ctx, runs[-1]["end_ts"] if runs else 0), "frames": n, "crc_errors": bad,
                 "program": program, "remaining_start_min": rem_start, "remaining_end_min": rem_end, "open": is_open,
                 "start_by": "fallback" if s.get("fallback") else "command",

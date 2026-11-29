@@ -357,4 +357,5 @@ login_expired | La página de inicio de sesión estuvo abierta demasiado tiempo.
 analysed_types | {} de {} tipos de trama
 analysed_assumed | {} % supuesto
 run_waited | + {} min de inicio diferido
+run_reset | terminado con Reset
 """

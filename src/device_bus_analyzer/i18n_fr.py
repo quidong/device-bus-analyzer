@@ -357,4 +357,5 @@ login_expired | La page de connexion est restée ouverte trop longtemps. Veuille
 analysed_types | {} types de trame sur {}
 analysed_assumed | {} % supposé
 run_waited | + {} min de départ différé
+run_reset | terminé par Reset
 """

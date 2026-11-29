@@ -324,3 +324,30 @@ def test_second_eco_run_is_in_the_spec():
     cmds = {c["key"]: c for c in spec["commands"]}
     assert "205.3 min" in cmds["25/2008"]["evidence"] and "5 of 5 raw runs" in cmds["25/2005"]["evidence"]
     assert "1 s after the power-on" in cmds["17/1013"]["evidence"]
+
+
+def test_reset_during_a_run_is_flagged_and_ends_at_the_marker(store):
+    sid = store.source("dw3", "bshdbus")
+    _put(store, sid, 1, T0, 0x17, 0x1013, b"\x01")
+    _put(store, sid, 2, T0, 0x27, 0x2007, b"\x01")
+    _put(store, sid, 3, T0 + 12, 0x17, 0x1014, b"")
+    _put(store, sid, 4, T0 + 12, 0x27, 0x2007, b"\x06")
+    _put(store, sid, 5, T0 + 72, 0x27, 0x2007, b"\x03")
+    (r,) = store.runs("dw3")
+    assert r["reset"] is True and r["end_by"] == "marker" and r["end_ts"] == T0 + 72 and r["duration_s"] == 72
+
+
+def test_normal_run_is_not_flagged_as_reset(store):
+    sid = store.source("dw3", "bshdbus")
+    _run(store, sid, 1, T0)
+    (r,) = store.runs("dw3")
+    assert r["reset"] is False
+
+
+def test_reset_command_and_state_are_in_the_spec():
+    import yaml
+    from pathlib import Path
+    spec = yaml.safe_load((Path(__file__).parents[1] / "src/device_bus_analyzer/spec/bshdbus.yaml").read_text())
+    cmds = {c["key"]: c for c in spec["commands"]}
+    assert cmds["17/1014"]["status"] == "assumed" and "Reset" in cmds["17/1014"]["evidence"]
+    assert "Reset" in spec["enums"]["operating_state"]["0x06"]

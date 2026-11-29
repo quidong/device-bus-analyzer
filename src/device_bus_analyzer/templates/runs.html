@@ -5,7 +5,7 @@
 <div class="tbl"><table class="stack"><tr><th>#</th><th>{{ t.start }}</th><th>{{ t.end }}</th><th>{{ t.duration }}</th><th>{{ t.program }}</th><th>{{ t.remaining }}</th><th>{{ t.frames }}</th><th>{{ t.bad }}</th><th></th></tr>
 {% for r in runs %}<tr><td data-label="#">{{ r.id }}</td>
 <td data-label="{{ t.start }}">{{ fmt(r.start_ts) }} {{ m.badge(r.start_status, t) }}</td>
-<td data-label="{{ t.end }}">{% if r.open %}<span class="st assumed">{{ t.running }}</span>{% else %}{{ fmt(r.end_ts) }} {{ m.badge(r.end_status, t) }}{% endif %}</td>
+<td data-label="{{ t.end }}">{% if r.open %}<span class="st assumed">{{ t.running }}</span>{% else %}{{ fmt(r.end_ts) }} {{ m.badge(r.end_status, t) }}{% if r.reset %}<br><small>{{ t.run_reset }}</small>{% endif %}{% endif %}</td>
 <td data-label="{{ t.duration }}">{{ (r.duration_s // 60)|int }} min{% if r.wait_s %}<br><small>{{ t.run_waited.format((r.wait_s // 60)|int) }}</small>{% endif %}</td><td data-label="{{ t.program }}">{{ r.program or '–' }}</td>
 <td data-label="{{ t.remaining }}">{{ r.remaining_start_min if r.remaining_start_min is not none else '–' }} → {{ r.remaining_end_min if r.remaining_end_min is not none else '–' }} min</td>
 <td data-label="{{ t.frames }}">{{ r.frames }}</td><td data-label="{{ t.bad }}">{{ r.crc_errors }}</td>
