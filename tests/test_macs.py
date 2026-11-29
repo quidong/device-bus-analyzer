@@ -228,7 +228,7 @@ DRUM_IDLE = bytes.fromhex("12 00 00 e6 06 4a 80 00")
 
 def test_phase_and_end_type_are_decoded():
     v = spec.decode("macs", 0x2A, 0x2252, state_full(2, 4, 5, end=0x70)[1:])["values"]
-    assert v["state"] == "running" and v["phase"] == "anti-crease" and v["end_type"] == "ended normally (after anti-crease)"
+    assert v["state"] == "running" and v["phase"] == "anti-crease" and v["end_type"] == "drying ended, type 70 (meaning open)"
     v = spec.decode("macs", 0x2A, 0x2252, state_full(3, end=0x40)[1:])["values"]
     assert v["state"].startswith("idle") and v["end_type"] == "ended early (laundry already dry)"
     assert spec.decode("macs", 0x2A, 0x2252, state_full(2, 2, 5)[1:])["values"]["phase"] == "cooling"
@@ -344,7 +344,7 @@ def test_operating_hours_and_programme_counter():
     v = spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("03031e2500f9"))["values"]
     assert v == {"layout": "end summary", "operating_hours": 771.7, "programme_count": 249}
     v = spec.decode("macs", 0x2A, 0x2252, state_full(3, b6=0x43, end=0x50)[1:])["values"]
-    assert v["end_type"] == "anti-crease ended by opening the door" and v["door_open"] is True
+    assert v["end_type"] == "drying ended, type 50 (meaning open)" and v["door_open"] is True
     assert spec.decode("macs", 0x2A, 0x2252, state_full(2, 1, b6=0x41)[1:])["values"]["door_open"] is False
 
 
