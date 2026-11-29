@@ -351,3 +351,13 @@ def test_reset_command_and_state_are_in_the_spec():
     cmds = {c["key"]: c for c in spec["commands"]}
     assert cmds["17/1014"]["status"] == "assumed" and "Reset" in cmds["17/1014"]["evidence"]
     assert "Reset" in spec["enums"]["operating_state"]["0x06"]
+
+
+def test_option_matrix_and_door_pause_are_recorded():
+    import yaml
+    from pathlib import Path
+    spec = yaml.safe_load((Path(__file__).parents[1] / "src/device_bus_analyzer/spec/bshdbus.yaml").read_text())
+    cmds = {c["key"]: c for c in spec["commands"]}
+    assert "Pre-rinse 15" in cmds["25/2008"]["evidence"] and "4854" in cmds["25/2008"]["evidence"]
+    assert "0040 = IntensiveZone" in cmds["17/1000"]["evidence"]
+    assert "pause is not reported" in cmds["24/2006"]["evidence"]
