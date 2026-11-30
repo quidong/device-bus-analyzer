@@ -233,7 +233,7 @@ commands:
     name: reset
     title: "Reset (long press, panel, no data)"
     status: assumed
-    evidence: "one frame without data, sent by the panel 12 s after the start of a running Eco programme when Reset was held: the module answered with 27/2007 = 06, the remaining time 1 min and, 60 s later, the end marker 27/2007 = 03. The machine has no other abort function. When a delayed start was waiting, Reset was seen as 17/1012 = 00 00 00 01 00 00 00 instead (2 recordings); a Reset in standby or between programmes was not recorded"
+    evidence: "one frame without data, sent by the panel 12 s after the start of a running Eco programme when Reset was held: the module answered with 27/2007 = 06, the remaining time 1 min and, 60 s later, the end marker 27/2007 = 03. The machine has no other abort function. When a delayed start was waiting, Reset was seen as 17/1012 = 00 00 00 01 00 00 00 instead (2 recordings); a Reset in standby or between programmes was not recorded. Second recording: Reset 110 s after a start from standby (Eco, early phase) behaved the same (06 at once, remaining time 1 min, 03 after 59.7 s, then 25/2012 = 00 after 120 s), also after the door had been opened and closed once in between without Start. In that early-phase door test the module sent only 24/2006 (02, 0a about 12 s later) and no refresh of the power-on block, unlike the two door tests in an Auto programme"
     fields: []
   - key: "25/2015"
     name: start_parameter
