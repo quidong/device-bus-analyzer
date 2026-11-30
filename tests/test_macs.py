@@ -353,3 +353,19 @@ def test_status_of_drum_messages_and_programme_echo():
     assert spec.decode("macs", 0x22, 0x3012, bytes(18))["status"] == "assumed"
     d = spec.decode("macs", 0x2A, 0x2250, bytes.fromhex("03020000000101004b000000000200000700"))
     assert d["status"] == "assumed" and d["values"]["program"] == "Eco"
+
+
+def test_short_programme_request_at_power_on():
+    d = spec.decode("macs", 0x22, 0x2A50, bytes.fromhex("0206"))
+    assert d["values"] == {"program": "Bedding XL"} and d["notes"] == []
+    full = spec.decode("macs", 0x22, 0x2A50, bytes.fromhex("03020000004201004b000000000600000100"))["values"]
+    assert full["program"] == "Bedding XL" and full["drying_time"] == 0 and "flags_b1" in full
+
+
+def test_verified_fields_are_confirmed():
+    sel = {f["name"]: f["status"] for f in spec.decode(
+        "macs", 0x22, 0x2A50, bytes.fromhex("0300000000000132cb00f000000300000100"))["fields"]}
+    assert sel["drying_time"] == sel["delayed_start"] == sel["delayed_start_set"] == "confirmed"
+    st = {f["name"]: f["status"] for f in spec.decode(
+        "macs", 0x2A, 0x2252, bytes.fromhex("030204000005430050"))["fields"]}
+    assert st["door_open"] == "confirmed" and st["state"] == "assumed"

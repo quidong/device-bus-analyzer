@@ -62,9 +62,10 @@ C9 DD SS LL <payload, LL bytes> XX          DD destination, SS source, XX = XOR 
 | Key | Meaning | Status |
 |---|---|---|
 | `2a/225f` | heartbeat `5f 03`, every 3 s, always acknowledged | confirmed |
-| `22/2a50` | programme selection; byte 13 = programme number 1…10 | confirmed (names not mapped) |
+| `22/2a50` | programme selection; byte 0 = layout (`03` full, `02` short request `02 <programme>` once at power-on); byte 13 = programme number 1…10, byte 7 drying time, bytes 8-10 delayed start | confirmed |
+| `2a/2250` | answer to the short request at power-on: the stored settings of that programme, byte-identical to the full selection that follows (three power-ons) | assumed |
 | `22/2a51` | panel command: `60` start, `61` programme selected, `62` stop/pause | assumed |
-| `2a/2252` | device state (byte 1): `0b` off, `03` idle after power-on or after the programme ended, `01` ready, `02` running, `04` paused, `09` cancelled; byte 2 = phase (`01` drying, `02` cooling, `04` anti-crease); byte 6 bit 1 = door open; byte 8 = set when drying ends (`70`, `50`: meaning open; `40` early, laundry already dry) | assumed |
+| `2a/2252` | device state (byte 1): `0b` off, `03` idle after power-on or after the programme ended, `01` ready, `02` running, `04` paused, `09` cancelled; byte 2 = phase (`01` drying, `02` cooling, `04` anti-crease); byte 6 bit 1 = door open (**confirmed**); byte 8 = set when drying ends (`70`, `50`: meaning open; `40` early, laundry already dry) | assumed |
 | `22/2a53` | on/off from the panel: `10` off (button and self power-off), `20` off after a cancel, `00` once at power-on | assumed |
 | `22/3011` | motor inverter board identification `M1IB1606` | confirmed |
 | `30/2210`, `00/3010`, `30/2214`, `22/3014` | wake-up and query handshake with the motor inverter board | assumed / unknown |
@@ -73,7 +74,7 @@ C9 DD SS LL <payload, LL bytes> XX          DD destination, SS source, XX = XOR 
 | `22/2a11` | panel identification (ASCII `U1CB820GZ`), sent once at power-on | assumed |
 | `22/2a55`, `2a/2255` | programme data / option bits | unknown |
 | `30/2211` | parameter blocks for the motor inverter board, sent at every start | unknown |
-| `30/2212` | drum command: bytes 1-2 signed speed set point (`+1840`, `+2760`, `-2760` reversal, `+-1932` anti-crease, `0` stop) | assumed |
+| `30/2212` | drum command: bytes 1-2 signed speed set point (`+1840`, `+2760`, `-2760` reversal, `+-1932` anti-crease, `0` stop; Bedding XL `+-2852`, reversing about every 5 min) | assumed |
 | `22/3012` | drum status: actual speed (bytes 1-2, bit 15 = set point reached), temperature in deg C (byte 7), motor current (bytes 8-9), **laundry moisture** (bytes 14-15 and 16-17) | assumed |
 | `2a/2210`, `2a/2211`, `2a/2253`, `00/2210`, `00/2a10` | power-on sequence (wake-ups, controller identification, on/off echo) | unknown / assumed |
 
@@ -104,10 +105,11 @@ set point, so the set point alone is no sign of a run)
 * alarm messages (`2a/2257` only ever carried zeros)
 * byte 5 of `2a/2256` layout `00` (a second minute counter), layouts `02`, `03`, `04`
 * units of motor current and moisture, whether `0x30` also drives the compressor
-* door: `2a/2252` byte 6 bit 1 (`41` closed, `43` open) fits two recordings (opening and closing the door, opening it in
-  the anti-crease phase); a test with the door opened once while ready is still missing
-* byte 8 of `2a/2252`: `50` and `70` are set at the start of the anti-crease phase, before the door is opened; the
-  drying phase lasted 230 ± 2 min in all three complete runs (probably a time limit), so what `50`/`70` mean is open
+* byte 8 of `2a/2252`: `50` and `70` are set at the start of the anti-crease phase, before the door is opened. In six
+  complete runs `70` came once and `50` five times; `50` came both after a drying phase that hit 230 ± 2 min (probably a
+  time limit) and after second runs whose drying ended after 130 and 142 min, so `50` does not mark the time limit
+* still to test on purpose: pause (`62` / state `04`) and resume, the start of the anti-crease phase against the display,
+  the drum direction against the sign of the set point
 
 ## Home Assistant
 The example firmware (`firmware/macs-analysis.example.yaml`) exposes what is understood so far: state, programme number,
@@ -133,7 +135,7 @@ frame are not reliably shorter than the pauses between frames. Bytes that fit no
 ## Programme numbers (assumed)
 
 Byte 13 of `22/2a50` follows the programme knob. The names come from the order in which the user stepped through the
-programmes on one dryer (display names, translated); no second recording has confirmed them yet.
+programmes on one dryer (display names, translated). Later runs that the user named (Eco) decoded to the same number.
 
 | Value | Programme | Value | Programme |
 |---|---|---|---|
@@ -143,7 +145,7 @@ programmes on one dryer (display names, translated); no second recording has con
 | 4 | Easy care | 9 | Light ironing |
 | 5 | Delicates | 10 | Refresh |
 
-Option encoding in `22/2a50` (assumed, one recording, values compared with the user's display readings):
+Option encoding in `22/2a50` (confirmed: values compared with what the user set and read off the display; one recording):
 
 - byte 7: drying time in minutes, 10 to 120 in 10-minute steps (then back to 0)
 - byte 8 bit 7: delayed start set (`4b` without, `cb` with)
