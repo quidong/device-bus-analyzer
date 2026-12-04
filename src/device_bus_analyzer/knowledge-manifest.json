@@ -4,10 +4,10 @@
     "firmware/bshdbus-analysis.example.yaml": "985cf275cc9b9e808ec097c721f78bfdc89f6ec005c463e1fe26c9fa2b4507d9",
     "firmware/macs-analysis.example.yaml": "68d7d3d208f578f30b026cc0b696f2bec7c081989f03181bcfebac342d517407",
     "firmware/macs_recorder.h": "2cd7484267107fc8fcd924b8aa91dbb3c701d8adfe6dfba6faeabd08d4a44677",
-    "spec/bshdbus.yaml": "513846475096de5bec8cf0cc23679f65b20226aae0e7590e9d8ba5952714df36",
+    "spec/bshdbus.yaml": "5e75047c7ad1ea30761a7f4dbbd225b8c8c16ee9e54cf8005b1b89b2d4e21a10",
     "spec/macs.yaml": "e4f9c4a2eb9a136e8f1ed867326701d4994e0051aa79bc84ddceaac73214dd6a"
   },
   "format": 1,
-  "revision": "8924cb2ccbd4c4fd",
-  "version": "2026-11-30.4"
+  "revision": "2adcf696f88b5f03",
+  "version": "2026-12-04.1"
 }
