@@ -203,7 +203,7 @@ def test_spec_records_the_eco_run_end():
 def test_confirmed_after_the_review_of_the_raw_recordings():
     idx = spec.load_spec("bshdbus")["_index"]
     assert idx["17/1007"]["status"] == "confirmed" and idx["17/1013"]["status"] == "confirmed"
-    assert idx["25/2005"]["status"] == "assumed"
+    assert idx["25/2005"]["status"] == "confirmed"   # step counter, field meaning unknown
     hb = idx["25/2009"]
     assert hb["status"] == "unknown" and "not periodic" in hb["evidence"] and "heartbeat" not in hb["title"].replace("not a fixed-interval heartbeat", "")
 
@@ -349,7 +349,7 @@ def test_reset_command_and_state_are_in_the_spec():
     from pathlib import Path
     spec = yaml.safe_load((Path(__file__).parents[1] / "src/device_bus_analyzer/spec/bshdbus.yaml").read_text())
     cmds = {c["key"]: c for c in spec["commands"]}
-    assert cmds["17/1014"]["status"] == "assumed" and "Reset" in cmds["17/1014"]["evidence"]
+    assert cmds["17/1014"]["status"] == "confirmed" and "Reset" in cmds["17/1014"]["evidence"]
     assert "Reset" in spec["enums"]["operating_state"]["0x06"]
 
 
