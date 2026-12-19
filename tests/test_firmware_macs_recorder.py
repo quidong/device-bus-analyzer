@@ -198,3 +198,73 @@ def test_door_is_not_reported_right_after_power_on_or_while_off(harness):
     assert _run_values(harness, [booting.hex(), "IDLE"])["door"] == "-1"
     assert _run_values(harness, [booting.hex(), "IDLE", "WAIT 4000", open_.hex(), "IDLE"])["door"] == "1"
     assert _run_values(harness, [booting.hex(), "IDLE", "WAIT 4000", off.hex(), "IDLE"])["door"] == "-1"
+
+
+# A burst recorded on a real dryer: the fragment C9 22 01 F8 looks like the start of a 248-byte frame and used to swallow
+# the eleven real frames behind it (the board dumped everything as one undecoded burst when the bus went idle).
+DISTURBED = bytes.fromhex(
+    "c92201f8c92a220956030400001e0000008798871fc9222a0e550300000000000200cb024c00001e981e86c9222a135003020000000201"
+    "004b000000000700000100cd98cd55c92a220756030000b400f0d798d74fc92a22075603000050006ead98ad35c92a2209560304000028"
+    "008001309830a8c9222a0e550316000000000278cb043b000001980199c9222a135003020000004201004b0000000006000001008c988c"
+    "14c92a22075603000050006ead98ad35c92a2207560300008300a1b198b129c92a220956030400002d008001359835ad")
+
+
+def more(out):
+    return dict(kv.split("=") for kv in [x for x in out if x.startswith("MORE")][0].split()[1:])
+
+
+def test_disturbance_that_looks_like_a_long_frame_does_not_swallow_the_frames_behind_it(harness):
+    bursts, out, st = run(harness, [DISTURBED[:90].hex(), DISTURBED[90:].hex(), "IDLE"])
+    frames = [b for b in bursts if len(b) > 4]
+    assert len(frames) == 11 and all(m.checksum(b[:b[3] + 4]) == b[b[3] + 4] for b in frames)
+    assert b"".join(bursts) == DISTURBED                      # nothing lost, nothing reordered
+    assert st[2] == "6"                                         # the last programme selection inside the burst (Bedding XL)
+    mo = more(out)
+    assert mo["ok"] == "11" and mo["noack"] == "0" and mo["rest"] == "4"
+    assert [x for x in out if x.startswith("VALUES")][0].split()[4] == "remaining=131"
+
+
+def test_incomplete_frame_at_idle_is_released_byte_wise_and_later_frames_still_decode(harness):
+    f = with_ack(msg(0x2A, 0x22, "52 03 02 01 00 00 00 41 00 00"))
+    broken = msg(0x2A, 0x22, "5f 03")[:5]                       # cut off: the checksum never arrives
+    bursts, _, st = run(harness, [broken.hex(), "IDLE", f.hex(), "IDLE"])
+    assert b"".join(bursts) == broken + f and bursts[-1] == f and st[1] == "2"
+
+
+def test_remaining_time_is_two_bytes_and_ffff_means_none(harness):
+    t = lambda h: with_ack(msg(0x2A, 0x22, "56 " + h)).hex()
+    _, out, _ = run(harness, [t("03 00 01 04 00 ca"), "IDLE"])
+    assert "remaining=260 " in [x for x in out if x.startswith("VALUES")][0]
+    _, out, _ = run(harness, [t("03 00 01 04 00 ca"), t("03 00 ff ff 00 01"), "IDLE"])
+    assert "remaining=-1 " in [x for x in out if x.startswith("VALUES")][0]
+
+
+def test_programme_from_short_form_and_controller_echo_and_dryness(harness):
+    _, _, st = run(harness, [with_ack(msg(0x22, 0x2A, "50 02 06")).hex(), "IDLE"])
+    assert st[2] == "6"
+    echo = with_ack(msg(0x2A, 0x22, "50 03 02 00 00 00 02 01 00 4b 00 00 00 00 08 00 00 01 00"))
+    _, out, st = run(harness, [echo.hex(), "IDLE"])
+    assert st[2] == "8" and more(out)["dryness"] == "2"
+    sel = with_ack(msg(0x22, 0x2A, "50 03 04 00 00 00 02 01 00 4b 00 00 00 00 03 00 00 01 00"))
+    _, out, st = run(harness, [sel.hex(), "IDLE"])
+    assert st[2] == "3" and more(out)["dryness"] == "4"
+
+
+def test_motor_current_and_power(harness):
+    f = with_ack(msg(0x22, 0x30, "12 03 8a c8 0a c8 00 00 37 02 35 00 ad 00 00 01 31 01 43"))
+    _, out, _ = run(harness, [f.hex(), "IDLE"])
+    mo = more(out)
+    assert mo["current"] == "565" and mo["power"] == "173"
+
+
+@pytest.mark.parametrize("burst", [
+    "c920f8c922301312038ab30ac80000220184007a0000013101438d988d15c930220812000ac8064a01004e984ed6",
+    "c92200f8c92200f8c922301312038b2af4dc0000350135005e0000000000000f980f97c92a22025f039f989f07",
+    "c930f0c922301312038000000000000000000000000000000000599859c1c93022041400ffffcb98cb53c9223003140100cd98cd55",
+    "c940004902c912f8c92a2207560300000e000e9398930bc922301312038adb0ac8000032020b00a30000008e0090cc98cc54",
+])
+def test_recorded_disturbed_bursts_split_like_the_python_decoder(harness, burst):
+    raw = bytes.fromhex(burst)
+    expected = sum(1 for f in m.parse_burst(raw)[0] if f.crc_ok)
+    bursts, out, _ = run(harness, [burst, "IDLE"])
+    assert expected >= 2 and more(out)["ok"] == str(expected) and b"".join(bursts) == raw

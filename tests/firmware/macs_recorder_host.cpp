@@ -30,4 +30,6 @@ int main() {
   std::printf("VALUES phase=%d door=%d end=%d remaining=%d anticrease=%d hours10=%ld programmes=%ld temp=%d speed=%d moist=%d,%d\n",
               r.phase, r.door_open(ms), r.end_type, r.remaining, r.anti_crease, r.op_hours_x10, r.programmes,
               r.temperature, r.drum_speed, r.moisture_a, r.moisture_b);
+  std::printf("MORE current=%d power=%d dryness=%d ok=%u crc=%u noack=%u rest=%u\n", r.motor_current, r.motor_power, r.dryness,
+              (unsigned) r.c.ok, (unsigned) r.c.crc, (unsigned) r.c.noack, (unsigned) r.c.rest);
 }

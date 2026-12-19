@@ -159,7 +159,7 @@ sensor:
       - multiply: 4.3       # Teiler 33k/10k
     unit_of_measurement: "V"
     accuracy_decimals: 1
-  # Programmnummer (22/2a50 Byte 13, bestätigt; Namen der Programme sind noch nicht zugeordnet)
+  # Programmnummer (22/2a50 Byte 13, bestätigt)
   - platform: template
     name: "Programmnummer"
     icon: mdi:tumble-dryer
@@ -232,8 +232,9 @@ sensor:
     lambda: |-
       if (macs::rec().phase != 0x04 || macs::rec().anti_crease < 0) return {};
       return (float) macs::rec().anti_crease;
-  # ANALYSE: Temperatur und Feuchtemessung aus dem Status des Motor-Inverters (22/3012, angenommen).
-  # Feuchte 0 = kein Messwert (Trommel steht, dreht rückwärts oder die Wäsche berührt die Sensorbügel nicht).
+  # ANALYSE: Temperatur und Feuchtemessung aus dem Status des Motor-Inverters (22/3012, angenommen). Wo der Fühler
+  # sitzt, ist offen (bis 85 °C gesehen, also eher Motor/Platine als Trommelluft).
+  # Feuchte 0 = kein Messwert (Trommel steht, dreht rückwärts oder ist vor weniger als etwa 45 s wieder angelaufen).
   - platform: template
     name: "Temperatur"
     device_class: temperature
@@ -262,6 +263,36 @@ sensor:
     lambda: |-
       if (macs::rec().moisture_b < 0) return {};
       return (float) macs::rec().moisture_b;
+  # ANALYSE: Motorleistung und Motorstrom aus 22/3012 (Leistung gegen eine Strommessung geprüft, Strom als Rohwert).
+  # Der Motor treibt Trommel und vermutlich das Gebläse: fällt die Leistung bei gleicher Wäsche deutlich ab, strömt
+  # weniger Luft (Flusensieb oder Wärmetauscher zugesetzt). Nur bei drehender Trommel, gemittelt über 5 Minuten.
+  - platform: template
+    name: "Motorleistung"
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: W
+    accuracy_decimals: 0
+    update_interval: 10s
+    filters:
+      - sliding_window_moving_average:
+          window_size: 30
+          send_every: 6
+    lambda: |-
+      if (macs::rec().motor_power < 0 || macs::rec().drum_speed < 1500) return {};
+      return (float) macs::rec().motor_power;
+  - platform: template
+    name: "Motorstrom"
+    entity_category: diagnostic
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 10s
+    filters:
+      - sliding_window_moving_average:
+          window_size: 30
+          send_every: 6
+    lambda: |-
+      if (macs::rec().motor_current < 0 || macs::rec().drum_speed < 1500) return {};
+      return (float) macs::rec().motor_current;
   # Zähler aus 2a/2256 Layout 03 (angenommen): kommt beim Einschalten und zu Beginn/Ende des Knitterschutzes
   - platform: template
     name: "Betriebsstunden"
@@ -289,7 +320,7 @@ sensor:
     name: "Laufzeit"
 
 binary_sensor:
-  # Tür: 2a/2252 Byte 6 Bit 1 (angenommen); kurz nach dem Einschalten und im Aus-Zustand unbekannt
+  # Tür: 2a/2252 Byte 6 Bit 1 (bestätigt); kurz nach dem Einschalten und im Aus-Zustand unbekannt
   - platform: template
     name: "Tür"
     device_class: door
@@ -333,6 +364,32 @@ text_sensor:
     lambda: |-
       if (macs::rec().end_type < 0) return {};
       return str_sprintf("%02X", macs::rec().end_type);
+  # Programmname zur Programmnummer (Namen wie auf der Blende; Zuordnung angenommen, siehe docs/protocols/macs.md)
+  - platform: template
+    name: "Programm"
+    icon: mdi:tumble-dryer
+    update_interval: 5s
+    lambda: |-
+      static const char *const NAMES[] = {"MixDry", "Eco", "Baumwolle", "Pflegeleicht", "Feinwäsche", "Bettwäsche XL",
+                                          "Sportwäsche", "Daunen", "Leichtbügeln", "Auffrischen"};
+      int p = macs::rec().program;
+      if (p < 0) return {};
+      if (p >= 1 && p <= 10) return std::string(NAMES[p - 1]);
+      return str_sprintf("unbekannt (%d)", p);
+  # Trockengrad: 22/2a50 Byte 1 (angenommen)
+  - platform: template
+    name: "Trockengrad"
+    icon: mdi:water-percent
+    update_interval: 5s
+    lambda: |-
+      switch (macs::rec().dryness) {
+        case 0x00: return std::string("–");
+        case 0x01: return std::string("bügeltrocken");
+        case 0x02: return std::string("schranktrocken");
+        case 0x04: return std::string("extratrocken");
+        case -1: return {};
+        default: return str_sprintf("unbekannt (0x%02X)", macs::rec().dryness);
+      }
   - platform: template
     name: "Zustand"
     icon: mdi:state-machine

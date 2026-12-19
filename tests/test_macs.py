@@ -110,7 +110,7 @@ def test_device_state(raw, label):
 
 def test_panel_commands():
     assert spec.decode("macs", 0x22, 0x2A51, START[1:])["values"]["action"] == "start"
-    assert spec.decode("macs", 0x22, 0x2A51, STOP[1:])["values"]["action"] == "stop / pause"
+    assert spec.decode("macs", 0x22, 0x2A51, STOP[1:])["values"]["action"] == "pause (cancel while ready)"
 
 
 def test_identification_text():
@@ -236,7 +236,7 @@ def test_phase_and_end_type_are_decoded():
 
 def test_time_layouts_decode_only_their_own_fields():
     d = spec.decode("macs", 0x2A, 0x2256, remaining(0xAD, 0xCB)[1:])
-    assert d["values"] == {"layout": "remaining time", "remaining": 173, "counter_b5": 203} and not d["notes"]
+    assert d["values"] == {"layout": "remaining time", "remaining": 173, "time_limit": 203} and not d["notes"]
     assert [f["status"] for f in d["fields"] if f["name"] == "remaining"] == ["confirmed"]
     d = spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("03051d"))
     assert d["values"] == {"layout": "anti-crease countdown", "anti_crease_remaining": 29} and not d["notes"]
@@ -359,7 +359,7 @@ def test_short_programme_request_at_power_on():
     d = spec.decode("macs", 0x22, 0x2A50, bytes.fromhex("0206"))
     assert d["values"] == {"program": "Bedding XL"} and d["notes"] == []
     full = spec.decode("macs", 0x22, 0x2A50, bytes.fromhex("03020000004201004b000000000600000100"))["values"]
-    assert full["program"] == "Bedding XL" and full["drying_time"] == 0 and "flags_b1" in full
+    assert full["program"] == "Bedding XL" and full["drying_time"] == 0 and full["dryness"] == "cupboard dry"
 
 
 def test_verified_fields_are_confirmed():
@@ -369,3 +369,56 @@ def test_verified_fields_are_confirmed():
     st = {f["name"]: f["status"] for f in spec.decode(
         "macs", 0x2A, 0x2252, bytes.fromhex("030204000005430050"))["fields"]}
     assert st["door_open"] == "confirmed" and st["state"] == "assumed"
+
+
+# --- findings from 15 complete runs (Eco, Cotton, Bedding XL, Down) ---
+
+def test_remaining_time_and_its_upper_bound_are_two_bytes():
+    v = spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("0300010400ca"))["values"]
+    assert v == {"layout": "remaining time", "remaining": 260, "time_limit": 202}
+
+
+def test_layout_04_carries_the_maximum_load_of_the_programme():
+    v = spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("030400002d008001"))["values"]
+    assert v == {"layout": "maximum load of the selected programme", "max_load": 4.5}
+    assert spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("0304ffff50008001"))["values"]["max_load"] == 8.0
+
+
+def test_dryness_level_in_the_programme_selection():
+    sel = lambda b1: spec.decode("macs", 0x22, 0x2A50, bytes.fromhex(f"03{b1}0000000201004b000000000300000100"))["values"]
+    assert [sel(b)["dryness"] for b in ("01", "02", "04")] == ["iron dry", "cupboard dry", "extra dry"]
+    assert sel("04")["program"] == "Cotton"
+
+
+def test_programme_options_and_running_programme_share_the_identifier():
+    opt = spec.decode("macs", 0x22, 0x2A55, bytes.fromhex("0316000000000278cb043b0000"))
+    run = spec.decode("macs", 0x2A, 0x2255, bytes.fromhex("0300000000000200cb043b0000000000"))
+    assert opt["status"] == run["status"] == "assumed" and opt["name"] == "program_capabilities" and run["name"] == "running_program"
+    assert opt["values"]["cycle_id"] == run["values"]["cycle_id"] == 0x043B and opt["values"]["max_drying_time"] == 120
+    eco = spec.decode("macs", 0x2A, 0x2255, bytes.fromhex("0300000000000200cb00190f00000000"))["values"]
+    cotton = spec.decode("macs", 0x2A, 0x2255, bytes.fromhex("0300000000001a00cf00190900000000"))["values"]
+    assert eco["cycle_id"] == cotton["cycle_id"] == 0x19 and (eco["cycle_variant"], cotton["cycle_variant"]) == (0x0F, 0x09)
+
+
+def test_motor_current_and_power_in_the_drum_status():
+    v = spec.decode("macs", 0x22, 0x3012, bytes.fromhex("038ac80ac80000370235" "00ad" "0000" "0131" "0143"))["values"]
+    assert (v["motor_current"], v["motor_power"], v["temperature"]) == (565, 173, 55)
+
+
+def test_panel_actions_are_named():
+    act = lambda h: spec.decode("macs", 0x22, 0x2A51, bytes.fromhex(h))["values"]["action"]
+    assert act("006000001b03") == "start" and act("0062").startswith("pause") and act("0061").startswith("programme selector turned")
+
+
+def test_run_remaining_time_reads_two_bytes_and_skips_ffff(store):
+    sid = store.source("tr", "macs")
+    n = iter(range(1, 100))
+    two = lambda hi, lo: bytes([0x56, 0x03, 0x00, hi, lo, 0x00, 0x10])
+    _ingest(store, sid, 100.0, next(n), 0x22, 0x2A, START)
+    _ingest(store, sid, 100.1, next(n), 0x2A, 0x22, state_full(2, 1))
+    _ingest(store, sid, 160.0, next(n), 0x2A, 0x22, two(0x01, 0x04))      # 260 min
+    _ingest(store, sid, 220.0, next(n), 0x2A, 0x22, two(0x00, 0x45))
+    _ingest(store, sid, 280.0, next(n), 0x2A, 0x22, two(0xFF, 0xFF))      # sent when switched off: no time
+    _ingest(store, sid, 281.0, next(n), 0x2A, 0x22, state_full(0x0B))
+    r = store.runs("tr")[-1]
+    assert (r["remaining_start_min"], r["remaining_end_min"]) == (260, 0x45)

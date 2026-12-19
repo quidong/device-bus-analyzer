@@ -53,6 +53,7 @@ def find_runs(db, source_id: int, protocol: str, lock) -> list[dict[str, Any]]:
     prog_ds, prog_cmd = _split_key(rules["program_key"]) if rules.get("program_key") else (None, None)
     rem_ds, rem_cmd = _split_key(rules["remaining_key"]) if rules.get("remaining_key") else (None, None)
     rem_byte = int(rules.get("remaining_byte", 0))
+    rem_u16 = bool(rules.get("remaining_u16"))    # value spans two bytes (big endian); 0xffff = no time shown
     rem_when = rules.get("remaining_when")
     byte, value = rules["start"].get("byte", 0), rules["start"].get("value", 1)
     fallback = rules.get("fallback_start")
@@ -183,10 +184,12 @@ def find_runs(db, source_id: int, protocol: str, lock) -> list[dict[str, Any]]:
                 rows = [r["data"] for r in db.execute(
                     "SELECT data FROM frames WHERE source_id=? AND ds=? AND cmd=? AND ts>=? AND ts<=? AND crc_ok=1 ORDER BY ts, id",
                     (source_id, rem_ds, rem_cmd, s["ts"], end_ts))]
-                rows = [d for d in rows if len(d) > rem_byte and (rem_when is None or
+                rows = [d for d in rows if len(d) > rem_byte + rem_u16 and (rem_when is None or
                         (len(d) > rem_when["byte"] and d[rem_when["byte"]] == rem_when["value"]))]
-                if rows:
-                    rem_start, rem_end = rows[0][rem_byte], rows[-1][rem_byte]
+                vals = [d[rem_byte] << 8 | d[rem_byte + 1] for d in rows] if rem_u16 else [d[rem_byte] for d in rows]
+                vals = [v for v in vals if not (rem_u16 and v == 0xFFFF)]
+                if vals:
+                    rem_start, rem_end = vals[0], vals[-1]
             # a delayed start: the machine reports "waiting" first; the programme itself begins when it reports "running"
             run_start, wait_s = s["ts"], 0.0
             wait = rules["start"].get("wait")

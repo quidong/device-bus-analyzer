@@ -6,6 +6,11 @@
 // 98 XX XX2) und schreibt je Frame (mit seinem ACK) EINEN RAW1-Burst. Bytes, die zu keinem Frame passen, gehen
 // unverändert und ungedeutet als eigener Burst raus ("rest"). Nichts wird gesendet, nichts verworfen.
 //
+// Störungen: Auf dem Bus tauchen kurze Bruchstücke auf, die wie ein Frame-Anfang aussehen (gesehen: C9 22 01 F8, also
+// angeblich 248 Byte Nutzdaten). Kommt die Ruhezeit, bevor ein solcher Kandidat vollständig ist, wird nur sein erstes
+// Byte als Rest ausgegeben und dahinter neu aufgesetzt, damit die echten Frames, die auf die Störung folgen, einzeln
+// erkannt werden (früher ging alles als ein ungedeuteter Burst raus und die HA-Werte verpassten diese Frames).
+//
 // Puffer: Das Board hängt am Bus und bootet erst, wenn der Trockner eingeschaltet wird. Bis der Sammler verbunden ist und
 // das Log abonniert hat, vergehen einige Sekunden; ohne Puffer wären die Logzeilen dieser Zeit verloren (ESPHome schickt
 // Logzeilen nur an verbundene Abonnenten). Mit use_buffer(n) sammelt der Rekorder RAW1/HB1 im RAM, solange set_live(false)
@@ -53,7 +58,7 @@ class Recorder {
   uint32_t seq = 0, bursts = 0, bytes_total = 0;
   // Zuletzt gesehene Werte (nur für HA-Sensoren, Status "assumed", siehe spec/macs.yaml)
   int state = -1;           // 2a/2252 Byte 1: 0b aus, 01 bereit, 02 läuft, 04 pausiert
-  int program = -1;         // 22/2a50 Byte 13: Programmnummer
+  int program = -1;         // 22/2a50 Byte 13 (Kurzform beim Einschalten: Byte 1) und 2a/2250: Programmnummer
   int last_command = -1;    // 22/2a51 Byte 1: 60 Start, 61 angewählt, 62 Stopp
   bool inverter_seen = false;  // Verkehr vom Motor-Inverter-Board (0x30) gesehen
   // Werte für Home Assistant (Bedeutung und Status: spec/macs.yaml). -1 = noch nicht gesehen.
@@ -61,7 +66,7 @@ class Recorder {
   int door_raw = -1;        // 2a/2252 Byte 6 (Bit 1 = Tür offen; kurz nach dem Einschalten noch nicht gültig)
   int end_type = -1;        // 2a/2252 Byte 8: gesetzt beim Ende der Trockenphase (70, 50, 40)
   uint32_t state_first_ms = 0;  // Zeitpunkt der ersten Zustandsmeldung nach dem Start der Platine
-  int remaining = -1;       // 2a/2256 Layout 00 Byte 3: Restzeit in Minuten wie im Display
+  int remaining = -1;       // 2a/2256 Layout 00 Bytes 2-3: Restzeit in Minuten wie im Display (ffff = keine)
   int anti_crease = -1;     // 2a/2256 Layout 05 Byte 2: Restzeit des Knitterschutzes in Minuten
   long op_hours_x10 = -1;   // 2a/2256 Layout 03 Bytes 2-3: Betriebsstunden in 0,1 h
   long programmes = -1;     // 2a/2256 Layout 03 Bytes 4-5: Anzahl Programme
@@ -69,6 +74,9 @@ class Recorder {
   int drum_speed = -1;      // 22/3012 Bytes 1-2 (untere 15 Bit): Ist-Drehzahl
   int moisture_a = -1;      // 22/3012 Bytes 14-15: Feuchtemessung Kanal A (Rohwert, 0 = kein Messwert)
   int moisture_b = -1;      // 22/3012 Bytes 16-17: Feuchtemessung Kanal B
+  int motor_current = -1;   // 22/3012 Bytes 8-9: Motorstrom (Rohwert, vermutlich mA)
+  int motor_power = -1;     // 22/3012 Bytes 10-11: Motorleistung in W (Trommel und Gebläse)
+  int dryness = -1;         // 22/2a50 Byte 1: Trockengrad (01 bügeltrocken, 02 schranktrocken, 04 extratrocken, 00 keiner)
   // Tür offen? Nur gültig, wenn die Steuerung schon einige Sekunden meldet und nicht aus ist.
   int door_open(uint32_t now_ms) const {
     if (door_raw < 0 || state == 0x0B || state_first_ms == 0 || (uint32_t)(now_ms - state_first_ms) < 3000) return -1;
@@ -212,7 +220,10 @@ class Recorder {
       if (dlen > 8) end_type = data[8];
     }
     if (src == 0x22 && dest == 0x2A && type == 0x56 && dlen > 1) {
-      if (data[1] == 0x00 && dlen > 3) remaining = data[3];
+      if (data[1] == 0x00 && dlen > 3) {
+        int r = data[2] << 8 | data[3];
+        remaining = r == 0xFFFF ? -1 : r;
+      }
       if (data[1] == 0x05 && dlen > 2) anti_crease = data[2];
       if (data[1] == 0x03 && dlen > 5) {
         op_hours_x10 = (long) data[2] << 8 | data[3];
@@ -224,8 +235,18 @@ class Recorder {
       temperature = data[7];
       moisture_a = data[14] << 8 | data[15];
       moisture_b = data[16] << 8 | data[17];
+      motor_current = data[8] << 8 | data[9];
+      motor_power = data[10] << 8 | data[11];
     }
-    if (src == 0x2A && dest == 0x22 && type == 0x50 && dlen > 13) program = data[13];
+    // Programmauswahl: volle Form (Layout 03) vom Bedienteil und als Echo der Steuerung, Kurzform 02 <Programm>
+    if (type == 0x50 && ((src == 0x2A && dest == 0x22) || (src == 0x22 && dest == 0x2A))) {
+      if (dlen > 13 && data[0] == 0x03) {
+        program = data[13];
+        dryness = data[1];
+      } else if (dlen == 2 && data[0] == 0x02) {
+        program = data[1];
+      }
+    }
     if (src == 0x2A && dest == 0x22 && type == 0x51 && dlen > 1) last_command = data[1];
   }
 
@@ -249,7 +270,10 @@ class Recorder {
         size_t total = (size_t) p[3] + 5;
         if (avail < total) {
           if (!force) break;
-          c.rest += avail; emit_(p, avail); i += avail; break;
+          c.rest++;                     // unvollständig trotz Ruhezeit: Störung oder abgebrochener Frame. Nur dieses Byte
+          emit_(p, 1);                  // ist Rest; dahinter neu aufsetzen, denn dort können vollständige Frames stehen
+          i += 1;
+          continue;
         }
         if (xor_sum(p, total - 1) != p[total - 1]) {
           c.crc++;                      // Prüfsumme falsch: dieses Byte als Rest ausgeben und neu aufsetzen
