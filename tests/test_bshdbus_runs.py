@@ -101,7 +101,7 @@ def test_spec_names_the_end_marker():
 
 
 @pytest.mark.parametrize("cmd,name,data,status", [
-    (0x2009, "heartbeat", b"\x00", "unknown"),
+    (0x2009, "heartbeat", b"\x00", "assumed"),
     (0x2015, "start_parameter", bytes.fromhex("0fff"), "unknown"),
     (0x1012, "cmd_1012", bytes.fromhex("00000000031e00"), "confirmed"),
 ])
@@ -156,7 +156,7 @@ def test_audit_statuses_after_the_review():
     cmds = {c["key"]: c for c in spec.load_spec("bshdbus")["commands"]}
     assert cmds["25/2010"]["status"] == "assumed"                       # echo is mostly 0e, not reliably 'last used'
     assert cmds["22/7ff1"]["status"] == "assumed" and "ACK" in cmds["22/7ff1"]["evidence"]
-    assert cmds["25/2009"]["status"] == "unknown" and "not periodic" in cmds["25/2009"]["evidence"]
+    assert cmds["25/2009"]["status"] == "assumed" and "only while a programme runs" in cmds["25/2009"]["title"] and "not periodic" in cmds["25/2009"]["evidence"]
     assert [f["name"] for f in cmds["25/1012"]["fields"]] == ["nominal_h", "nominal_m", "delay_left_half_hours", "delay_left_h", "delay_left_m"]
     d = spec.decode("bshdbus", 0x25, 0x1012, bytes([0, 0, 0, 0, 3, 30, 0]))["values"]
     assert d["nominal_h"] == 3 and d["nominal_m"] == 30
@@ -205,7 +205,7 @@ def test_confirmed_after_the_review_of_the_raw_recordings():
     assert idx["17/1007"]["status"] == "confirmed" and idx["17/1013"]["status"] == "confirmed"
     assert idx["25/2005"]["status"] == "confirmed"   # step counter, field meaning unknown
     hb = idx["25/2009"]
-    assert hb["status"] == "unknown" and "not periodic" in hb["evidence"] and "heartbeat" not in hb["title"].replace("not a fixed-interval heartbeat", "")
+    assert hb["status"] == "assumed" and "not periodic" in hb["evidence"] and "1897 of 1898" in hb["evidence"] and "heartbeat" not in hb["title"].replace("not a fixed-interval heartbeat", "")
 
 
 def test_progress_is_derived_from_the_remaining_time_in_the_spec():
@@ -361,3 +361,11 @@ def test_option_matrix_and_door_pause_are_recorded():
     assert "Pre-rinse 15" in cmds["25/2008"]["evidence"] and "4854" in cmds["25/2008"]["evidence"]
     assert "0040 = IntensiveZone" in cmds["17/1000"]["evidence"]
     assert "pause is not reported" in cmds["24/2006"]["evidence"]
+
+
+def test_findings_of_the_fourteen_run_analysis_are_in_the_spec():
+    idx = spec.load_spec("bshdbus")["_index"]
+    ph = idx["25/2005"]["evidence"]
+    assert "35.4 to 35.5 min" in ph and "59.4 to 59.6 min" in ph and "EasyClean" in ph and "pulse 10" in ph
+    assert "404c" in idx["25/2008"]["evidence"] and "34 after pulse 18" in idx["25/2008"]["evidence"]
+    assert "33 of 33 runs" in idx["25/2012"]["evidence"] and idx["25/2012"]["status"] == "unknown"
