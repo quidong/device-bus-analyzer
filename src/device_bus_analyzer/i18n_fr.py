@@ -35,6 +35,7 @@ only_bad | Erreurs CRC uniquement
 count | Nombre
 distinct | Valeurs distinctes
 evidence | Preuve
+verify | Prochaine vérification
 no_data | Pas encore de données.
 gaps | Trous / pertes
 sessions | Démarrages

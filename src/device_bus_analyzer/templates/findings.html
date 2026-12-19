@@ -13,5 +13,5 @@
 {% if not spec.commands %}<p>{{ t.no_data }}</p>{% else %}
 <div class="tbl"><table class="stack"><tr><th>{{ t.dest }}/{{ t.cmd }}</th><th>{{ t.decoded }}</th><th>{{ t.status }}</th><th>{{ t.evidence }}</th></tr>
 {% for c in spec.commands %}<tr><td class="mono" data-label="{{ t.dest }}/{{ t.cmd }}">{{ c.key }}</td><td class="wide" data-label="{{ t.decoded }}">{{ c.title }}<br>{% for f in c.fields %}<small>b{{ f.byte }}{% if f.bit is defined %}.{{ f.bit }}{% endif %} {{ f.label }} <span class="st {{ f.status }}">{{ t[f.status] }}</span></small><br>{% endfor %}</td>
-<td data-label="{{ t.status }}"><span class="st {{ c.status }}">{{ t[c.status] }}</span></td><td class="wide" data-label="{{ t.evidence }}">{{ c.evidence }}</td></tr>{% endfor %}</table></div>{% endif %}
+<td data-label="{{ t.status }}"><span class="st {{ c.status }}">{{ t[c.status] }}</span></td><td class="wide" data-label="{{ t.evidence }}">{{ c.evidence }}{% if c.verify %}<br><small><b>{{ t.verify }}:</b> {{ c.verify }}</small>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 {% endblock %}

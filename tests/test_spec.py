@@ -84,3 +84,33 @@ def test_destination_split_and_no_source_field():
     u = decode("bshdbus", 0x6F, 0x0001, b"")
     assert u["dest_node"]["status"] == "unknown" or u["dest_node"]["name"]
     assert u["sender"]["status"] in ("assumed", "unknown")
+
+
+def test_phase_steps_are_named_but_only_assumed():
+    d = spec.decode("bshdbus", 0x25, 0x2005, b"\x24")
+    assert d["values"]["phase"] == "step 4: final rinse (heating)" and d["fields"][0]["status"] == "assumed" and d["status"] == "confirmed"
+    assert spec.decode("bshdbus", 0x25, 0x2005, b"\x18")["values"]["phase"] == "pulse in step 8"
+    assert spec.decode("bshdbus", 0x25, 0x2005, b"\x33")["values"]["phase"] == "0x33"      # unseen value stays raw
+    ev = spec.load_spec("bshdbus")["_index"]["25/2005"]["evidence"]
+    assert "11 of 11 runs" in ev and "under 5 W" in ev and "heating again" in ev
+
+
+def test_every_open_bshdbus_entry_says_how_to_confirm_it():
+    """Anything not confirmed (command or one of its fields) needs a `verify` text: the next test and what counts as confirmed."""
+    for c in spec.load_spec("bshdbus")["commands"]:
+        if c["status"] != "confirmed" or any(f["status"] != "confirmed" for f in c.get("fields", [])):
+            assert len(c.get("verify", "")) > 40, c["key"]
+
+
+def test_verify_must_be_text(monkeypatch):
+    s = spec.load_spec("bshdbus")
+    broken = {**s, "commands": [{**s["commands"][0], "verify": ""}]}
+    monkeypatch.setattr(spec, "load_spec", lambda p: broken)
+    assert any("verify" in p for p in spec.validate_spec("bshdbus"))
+
+
+def test_verifying_guide_exists_and_spec_titles_are_unique():
+    from pathlib import Path
+    assert "n of m" in (Path(__file__).parent.parent / "docs" / "VERIFYING.md").read_text()
+    titles = [c["title"] for c in spec.load_spec("bshdbus")["commands"]]
+    assert len(titles) == len(set(titles))      # 17/1014 once carried the title of 25/2009

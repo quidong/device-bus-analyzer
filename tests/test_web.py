@@ -349,3 +349,9 @@ def test_frames_page_hides_damaged_telegrams_unless_asked(app, store):
     assert 'class="bad"' not in default and "2008" in default
     assert 'class="bad"' in c.get("/s/dw/frames", params={"with_damaged": "true"}).text
     assert 'class="bad"' in c.get("/s/dw/frames", params={"bad_only": "true"}).text
+
+
+def test_findings_page_shows_the_next_check(client):
+    login(client)
+    en, de = client.get("/findings/bshdbus?lang=en").text, client.get("/findings/bshdbus?lang=de").text
+    assert "Next check:" in en and "Nächste Prüfung:" in de and "settings menu" in en

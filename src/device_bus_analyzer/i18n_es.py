@@ -35,6 +35,7 @@ only_bad | Solo errores CRC
 count | Cantidad
 distinct | Valores distintos
 evidence | Evidencia
+verify | Próxima comprobación
 no_data | Aún no hay datos.
 gaps | Huecos / pérdidas
 sessions | Arranques

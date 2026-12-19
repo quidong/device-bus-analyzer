@@ -35,6 +35,7 @@ only_bad | Solo errori CRC
 count | Numero
 distinct | Valori distinti
 evidence | Evidenza
+verify | Prossima verifica
 no_data | Ancora nessun dato.
 gaps | Buchi / perdite
 sessions | Avvii

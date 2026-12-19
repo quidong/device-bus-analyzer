@@ -157,6 +157,8 @@ def validate_spec(protocol: str) -> list[str]:
                 problems.append(f"{c.get('key', '?')}: missing {k}")
         if c.get("status") not in STATUS:
             problems.append(f"{c.get('key')}: bad status {c.get('status')!r}")
+        if "verify" in c and not (isinstance(c["verify"], str) and c["verify"].strip()):   # next test that would raise the status
+            problems.append(f"{c.get('key')}: verify must be a non-empty text")
         if c["key"] in seen:
             problems.append(f"{c['key']}: duplicate")
         seen.add(c["key"])
