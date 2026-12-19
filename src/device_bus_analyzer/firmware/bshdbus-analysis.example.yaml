@@ -11,6 +11,11 @@ esphome:
   name: geschirrspuler
   friendly_name: Geschirrspüler
 
+# Einheitliche Diagnose (Verbindung, WLAN-Signal, Arbeitsspeicher, Chiptemperatur, Laufzeit, Neustartgrund).
+# Eigene wifi_signal-, uptime- und debug-Sensoren stehen deshalb nicht mehr in dieser Datei (sonst doppelt).
+packages:
+  systempflege: github://quidong/HA-container-maintenance/esphome/systempflege.yaml@main
+
 external_components:
   - source: github://hn/bsh-home-appliances@master  
 
@@ -312,12 +317,6 @@ sensor:
     accuracy_decimals: 0
     update_interval: 60s
     lambda: return (float) id(dbus_rest_bytes);
-  - platform: wifi_signal
-    name: "WiFi Signal"
-    update_interval: 60s
-  # Sensor der die Betriebszeit des Mikrokontrollers zeigt
-  - platform: uptime
-    name: Uptime 
   - platform: bshdbus
     dest: 0x25
     command: 0x2008

@@ -77,3 +77,11 @@ def test_firmware_example_counts_damaged_spots_once():
     assert "bool beschaedigt = false;" in y and "if (!beschaedigt) {" in y and "beschaedigt = true;" in y
     assert y.index("beschaedigt = false;\n            id(dbus_ok) += 1;") > y.index("beschaedigt = true;")
     assert y.count("id(dbus_crc_err) += 1;") == 1
+
+
+def test_firmware_example_uses_the_systempflege_package_without_duplicates():
+    """The diagnosis sensors come from the package; own wifi_signal/uptime/debug sensors would exist twice (checked with `esphome config`)."""
+    import pathlib
+    y = (pathlib.Path(b.__file__).parents[1] / "firmware" / "bshdbus-analysis.example.yaml").read_text()
+    assert "systempflege: github://quidong/HA-container-maintenance/esphome/systempflege.yaml@main" in y
+    assert "platform: wifi_signal" not in y and "platform: uptime" not in y and "platform: debug" not in y
