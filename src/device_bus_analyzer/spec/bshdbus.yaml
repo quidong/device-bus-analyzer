@@ -209,7 +209,7 @@ commands:
     name: flags
     title: Flags
     status: unknown
-    evidence: "bit field, meaning unknown. Values 800000 (7 times, a few seconds after start), 200000 (17 times: a few seconds after start and together with 27/2007 = 03 at the end), 000000 (12 times); so bit 7 of byte 0 looks like a start flag and bit 5 like a running/finished flag"
+    evidence: "bit field, meaning unknown. Values 800000 (7 times, a few seconds after start), 200000 (17 times: a few seconds after start and together with 27/2007 = 03 at the end), 000000 (12 times); so bit 7 of byte 0 looks like a start flag and bit 5 like a running/finished flag. Hypothesis: bit 7 (80) = start accepted, only seen briefly after a start; bit 5 (20) = a programme is loaded, not tied to the door or the running state: it stays 20 in the refresh after a door opening and in the end burst, and is 00 at power-on without a programme run"
     fields: []
   - key: "26/2002"
     name: status_26
@@ -221,7 +221,7 @@ commands:
     name: program_list
     title: Program list (module announces supported programs)
     status: assumed
-    evidence: "starts with a5 followed by the program ids 1c 0d 0e 0f 15 12 ... seen at power-on on a Neff S413K60S0E, 5 of 5 times with the same bytes. The ids 1c, 0d, 0e and 15 are the programs Chef 70 C, Auto 45-65 C, Eco 50 C and 1 h 65 C seen in selections and echoes; 0f and 12 have not been seen anywhere else"
+    evidence: "starts with a5 followed by the program ids 1c 0d 0e 0f 15 12 ... seen at power-on on a Neff S413K60S0E, 5 of 5 times with the same bytes. The ids 1c, 0d, 0e and 15 are the programs Chef 70 C, Auto 45-65 C, Eco 50 C and 1 h 65 C seen in selections and echoes; 0f and 12 have not been seen anywhere else. Update: the ids 0f and 12 are Glass 40 C and Pre-rinse and 21 (EasyClean) stands in the second half of the same frame, so all seven programmes of the enum appear in it: a5, then 1c 0d 0e 0f 15 12, then a1, then a0 80 81 86 21, then a2 and ff padding. Hypothesis, not verified: the bytes a5, a1, a0 and a2 start groups; the first group holds six programme ids, the second holds 21 with the values 80, 81 and 86 whose meaning is open (80 equals the VarioSpeedPlus bit of 17/1000)"
     fields: []
   - key: "25/2009"
     name: heartbeat
@@ -239,7 +239,7 @@ commands:
     name: start_parameter
     title: Parameter sent at power-on / start (0fff or 0e40)
     status: unknown
-    evidence: "0fff 11 times, 0e40 twice, both right before a 1 h 65 C run; so it may depend on the program last used or selected. It follows the program selected at power-on: Eco 0fff, Glass 40 C 0fcb, Chef 70 C 0fff, EasyClean 0800 and, again, 1 h 65 C 0e40 (third time), seen in the 25/2008 burst of each selection; meaning still unknown. Seen again with every programme change: Pre-rinse 0a00, and the same values as before for the others"
+    evidence: "0fff 11 times, 0e40 twice, both right before a 1 h 65 C run; so it may depend on the program last used or selected. It follows the program selected at power-on: Eco 0fff, Glass 40 C 0fcb, Chef 70 C 0fff, EasyClean 0800 and, again, 1 h 65 C 0e40 (third time), seen in the 25/2008 burst of each selection; meaning still unknown. Seen again with every programme change: Pre-rinse 0a00, and the same values as before for the others. Hypothesis, not verified: a bit mask of the functions the selected programme offers. Eco, Auto and Chef 0fff (twelve bits), Glass 0fcb, 1 h 65 C 0e40, Pre-rinse 0a00, EasyClean 0800. In 1 h 65 C the options VarioSpeedPlus and IntensiveZone had no time but extra drying had, while Glass accepted all three, so extra drying is one of the bits 0800, 0400, 0200 and 0040 that 1 h, Glass and Eco have in common. A test: press all three options in EasyClean and Pre-rinse and compare which ones change the announced time"
     fields: []
   - key: "25/1012"
     name: cmd_1012
@@ -268,7 +268,7 @@ commands:
     name: cmd_1017
     title: Command 1017 from node 0x25
     status: unknown
-    evidence: "seen twice around power-on; meaning unknown"
+    evidence: "seen twice around power-on; meaning unknown. Hypothesis: the bytes e1 09 6a 20 also stand in 25/2010 (after a3 41), in every power-on and door refresh and unchanged in Auto, Eco and Chef runs, so this is probably a fixed identification of the module (not a programme or a state)"
     fields: []
   - key: "25/1020"
     name: cmd_1020
