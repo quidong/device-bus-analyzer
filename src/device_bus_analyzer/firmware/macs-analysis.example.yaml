@@ -331,7 +331,7 @@ binary_sensor:
   - platform: template
     name: "Gerät versorgt"
     lambda: return id(v12_raw).state > 9.0;
-  # Läuft: Gerätezustand 02 (angenommen: 01 bereit, 02 läuft, 04 pausiert, 03 Leerlauf/Ende, 09 abgebrochen, 0b aus)
+  # Läuft: Gerätezustand 02 (bestätigt: 02 läuft, 04 pausiert, 0b aus; angenommen: 01 bereit, 03 Leerlauf/Ende, 09 abgebrochen)
   - platform: template
     name: "Läuft"
     device_class: running

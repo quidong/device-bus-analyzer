@@ -64,9 +64,9 @@ C9 DD SS LL <payload, LL bytes> XX          DD destination, SS source, XX = XOR 
 | `2a/225f` | heartbeat `5f 03`, every 3 s, always acknowledged | confirmed |
 | `22/2a50` | programme selection; byte 0 = layout (`03` full, `02` short request `02 <programme>` once at power-on); byte 13 = programme number 1…10, byte 7 drying time, bytes 8-10 delayed start | confirmed |
 | `2a/2250` | answer to the short request at power-on: the stored settings of that programme, byte-identical to the full selection that follows (three power-ons) | assumed |
-| `22/2a51` | panel command: `60` start (also resume), `61` programme selector turned (leaves the end state or the anti-crease phase, controller answers with state `01`), `62` pause (cancel while ready) | assumed |
-| `2a/2252` | device state (byte 1): `0b` off, `03` idle after power-on or after the programme ended, `01` ready, `02` running, `04` paused, `09` cancelled; byte 2 = phase (`01` drying, `02` cooling, `04` anti-crease); byte 6 bit 1 = door open (**confirmed**); byte 8 = set when drying ends (`70`, `50`: meaning open; `40` early, laundry already dry) | assumed |
-| `22/2a53` | on/off from the panel: `10` off (button and self power-off), `20` off after a cancel, `00` once at power-on | assumed |
+| `22/2a51` | panel command: `60` start (also resume), `61` programme selector turned (leaves the end state or the anti-crease phase, controller answers with state `01`), `62` pause (cancel while ready) | confirmed (`60` start; `61`, `62` assumed) |
+| `2a/2252` | device state (byte 1): `0b` off, `03` idle after power-on or after the programme ended, `01` ready, `02` running, `04` paused, `09` cancelled; byte 2 = phase (`01` drying, `02` cooling, `04` anti-crease); byte 6 bit 1 = door open (**confirmed**); byte 8 = set when drying ends (`70`, `50`: meaning open; `40` early, laundry already dry); byte 8 is probably a bit mask (`0x40` ended, `0x10` went through cooling and anti-crease, `0x20` seen once) | confirmed (`02` running, `04` paused, `0b` off, door bit; the rest assumed) |
+| `22/2a53` | on/off from the panel: `10` off (button and self power-off), `20` off after a cancel, `00` once at power-on; `20` was also seen when switching off right after a pause or after settings were changed, so what separates it from `10` is open | confirmed (`10` off; `20`, `00` assumed) |
 | `22/3011` | motor inverter board identification `M1IB1606` | confirmed |
 | `30/2210`, `00/3010`, `30/2214`, `22/3014` | wake-up and query handshake with the motor inverter board | assumed / unknown |
 | `2a/2256` | time, byte 1 = layout. Layout `00`: **bytes 2-3 = remaining time in minutes as on the display** (`ffff` = none), bytes 4-5 = its upper bound, counting down; layout `05`: anti-crease countdown; `02` while ready; `03` counters; `04`: byte 4 = maximum load of the selected programme in 0.1 kg | confirmed (remaining time) / assumed |
@@ -74,10 +74,37 @@ C9 DD SS LL <payload, LL bytes> XX          DD destination, SS source, XX = XOR 
 | `22/2a11` | panel identification (ASCII `U1CB820GZ`), sent once at power-on | assumed |
 | `22/2a55` | options of the selected programme, sent before every `22/2a50`: one fixed value per programme; byte 1 = selectable dryness levels, byte 7 = longest drying time (120), bytes 9-11 = programme identifier | assumed |
 | `2a/2255` | running programme: sent by the controller after every start and at power-on, bytes 8-11 as in `22/2a55` | assumed |
-| `30/2211` | parameter blocks for the motor inverter board, sent at every start, identical in every programme | unknown |
+| `30/2211` | parameter blocks for the motor inverter board, sent at every start, identical in every programme: a configuration download after the board identified itself (request `30/2210 = 01`, answer `22/3011`, blocks `00`-`03`, closing `01 2e 00`) | assumed |
 | `30/2212` | drum command: bytes 1-2 signed speed set point (`+1840` for the first 75 s, then per programme, `+-1932` anti-crease, `0` stop); see *Drum pattern* | assumed |
-| `22/3012` | drum status: actual speed (bytes 1-2, bit 15 = set point reached), a temperature in deg C (byte 7, sensor position unknown), motor current (bytes 8-9, raw), **motor power in W** (bytes 10-11), **laundry moisture** (bytes 14-15 and 16-17) | assumed |
-| `2a/2210`, `2a/2211`, `2a/2253`, `00/2210`, `00/2a10` | power-on sequence (wake-ups, controller identification, on/off echo) | unknown / assumed |
+| `22/3012` | drum status: actual speed (bytes 1-2, bit 15 = set point reached), a temperature in deg C (byte 7, sensor position unknown), motor current (bytes 8-9, raw), **motor power in W** (bytes 10-11), **laundry moisture** (bytes 14-15 and 16-17); power = 0.300 x current in all recordings, i.e. a fixed factor | assumed (motor power confirmed) |
+| `2a/2210`, `2a/2211`, `2a/2253`, `00/2210`, `00/2a10` | power-on sequence (wake-ups, controller identification, on/off echo): every node announces itself with a broadcast `<own address>10 00 24` (`00 23` from the motor inverter board), the controller asks with `x10 = 01` for the identification and answers it with `x11` | assumed |
+
+## What "confirmed" needs, and how to get there
+A value is *confirmed* only when it was checked against what was done or seen on the appliance. Many recordings of the
+same pattern make an assumption safer, they do not confirm it. In the spec a message can be confirmed while single
+fields are not, and an enum field can list `confirmed_values` when only some of its values were checked. The cheapest
+way to confirm something is a short test with a marker set in the analyzer at the moment of the action, so the proof is
+in the recording itself and not only in somebody's notes.
+
+| # | Test at the dryer (set a marker for every step) | Confirms / decides | Effort |
+|---|---|---|---|
+| 1 | Start a programme, press pause three times with 10 s in between, resume with start each time | `22/2a51 = 62`, state `04`, resume | 3 min |
+| 2 | After a programme has ended and once during anti-crease: turn the selector | `22/2a51 = 61`, state `01` and `03` | 2 min |
+| 3 | Switch off with the button in four situations: ready and untouched, ready after changing an option, paused, and let it switch itself off | `22/2a53` `10` against `20`, `00` at power-on | 10 min |
+| 4 | Pause in the ready state (cancel) | state `09` | 1 min |
+| 5 | Press every option button on its own and say its name; step the dryness level and read the name off the panel | `22/2a50` bytes 5, 6, 8, 16 and the dryness names, the masks in `22/2a55` | 10 min |
+| 6 | Set a delayed start of 30 min, start, wait until it runs | state during the delay, `2a/2256` layout `02` (a countdown in 10-s steps was seen there) | 35 min, mostly waiting |
+| 7 | Select programme A, switch off, switch on; repeat with programme B | short form of `22/2a50` at power-on, `2a/2250` | 3 min |
+| 8 | During a normal run note the time when the display or the sound changes: cooling begins, remaining time 0, anti-crease ends | phases `02` and `04`, layout `05` | no extra time |
+| 9 | At the end of every run note which indicators are lit (empty tank, clean filter, condenser) | bits of byte 8 in `2a/2252` (`70` against `50`) | no extra time |
+| 10 | Start once with an empty drum and once with dry laundry | end code `00` against `40`, lower end of the moisture scale | 2 x 6 min |
+| 11 | Count the drum turns for 60 s at the start (set point 1840) and later (2760) | unit of the drum speed (gear ratio) | 3 min |
+| 12 | Open the door in the middle of a run and measure laundry and drum air with a thermometer | where the temperature in `22/3012` byte 7 is not measured | 3 min |
+| 13 | Compare the maximum loads with the programme table in the manual of this model | `2a/2256` layout `04` | no dryer needed |
+| 14 | When an indicator such as "tank full" stops a run by itself, note the time | `2a/2257` (alarm) | when it happens |
+
+Still open after these tests and only reachable by more data: the parameter blocks `30/2211`, `30/2214` / `22/3014`,
+the two moisture channels as a physical unit, bytes 3-4 of the drum command.
 
 ## A complete run (one wet run, Eco)
 | Phase | What the bus shows |

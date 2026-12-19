@@ -105,7 +105,10 @@ def test_program_number_is_decoded():
 @pytest.mark.parametrize("raw,label", [(0x0B, "off"), (0x01, "on / ready"), (0x02, "running"), (0x04, "paused"), (0x03, "idle (after power-on or programme ended)"), (0x09, "cancelled"), (0x77, "0x77")])
 def test_device_state(raw, label):
     d = spec.decode("macs", 0x2A, 0x2252, state(raw)[1:])
-    assert d["values"]["state"] == label and d["status"] == "assumed"
+    assert d["values"]["state"] == label and d["status"] == "confirmed"
+    # running, paused and off were verified on the appliance; the other values of the same field were not
+    field = next(f for f in d["fields"] if f["name"] == "state")
+    assert field["status"] == ("confirmed" if raw in (0x02, 0x04, 0x0B) else "assumed")
 
 
 def test_panel_commands():
@@ -148,7 +151,7 @@ def test_store_decodes_frames_and_detects_a_run(store):
     runs = store.runs("tr")
     assert len(runs) == 2
     r = runs[0]
-    assert r["program"] == "Delicates" and r["start_status"] == "assumed" and r["end_status"] == "assumed" and r["open"] is False
+    assert r["program"] == "Delicates" and r["start_status"] == "confirmed" and r["end_status"] == "assumed" and r["open"] is False
     assert r["frames"] == 8 and runs[1]["program"] == "Sportswear"
     assert runs[1]["from_ts"] > r["end_ts"]
 
@@ -368,7 +371,36 @@ def test_verified_fields_are_confirmed():
     assert sel["drying_time"] == sel["delayed_start"] == sel["delayed_start_set"] == "confirmed"
     st = {f["name"]: f["status"] for f in spec.decode(
         "macs", 0x2A, 0x2252, bytes.fromhex("030204000005430050"))["fields"]}
-    assert st["door_open"] == "confirmed" and st["state"] == "assumed"
+    assert st["door_open"] == "confirmed" and st["state"] == "confirmed" and st["phase"] == st["end_type"] == "assumed"
+
+
+def test_single_enum_values_can_be_confirmed():
+    """confirmed_values: the start command, power-off and the motor power were checked on the appliance; pause, selector and
+    the other power arguments were not."""
+    def st(ds, cmd, h, name):
+        d = spec.decode("macs", ds, cmd, bytes.fromhex(h))
+        return d["status"], next(f["status"] for f in d["fields"] if f["name"] == name)
+    assert st(0x22, 0x2A51, "006000001b03", "action") == ("confirmed", "confirmed")
+    assert st(0x22, 0x2A51, "0062", "action") == st(0x22, 0x2A51, "0061", "action") == ("confirmed", "assumed")
+    assert st(0x22, 0x2A53, "0310020000", "power_arg") == ("confirmed", "confirmed")
+    assert st(0x22, 0x2A53, "0320020000", "power_arg") == st(0x22, 0x2A53, "0300020000", "power_arg") == ("confirmed", "assumed")
+    assert st(0x22, 0x3012, "038ac80ac8000037023500ad000001310143", "motor_power") == ("assumed", "confirmed")
+    assert st(0x22, 0x3012, "038ac80ac8000037023500ad000001310143", "motor_current") == ("assumed", "assumed")
+    assert spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("030000af00cd"))["status"] == "confirmed"
+
+
+def test_power_on_handshake_is_assumed():
+    for ds, cmd, h in ((0x2A, 0x2210, "01"), (0x2A, 0x2211, "01"), (0x00, 0x2210, "0024"), (0x00, 0x2A10, "0024"), (0x30, 0x2211, "012e00")):
+        assert spec.decode("macs", ds, cmd, bytes.fromhex(h))["status"] == "assumed"
+
+
+def test_validate_rejects_bad_confirmed_values(monkeypatch):
+    s = spec.load_spec("macs")
+    f = next(f for c in s["commands"] if c["key"] == "22/2a51" for f in c["fields"])
+    monkeypatch.setitem(f, "confirmed_values", [0x60, 0x99])
+    assert any("0x99" in p or "153" in p for p in spec.validate_spec("macs"))
+    monkeypatch.setitem(f, "confirmed_values", [0x60]); monkeypatch.setitem(f, "status", "confirmed")
+    assert any("confirmed_values needs" in p for p in spec.validate_spec("macs"))
 
 
 # --- findings from 15 complete runs (Eco, Cotton, Bedding XL, Down) ---

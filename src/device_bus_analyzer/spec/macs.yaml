@@ -6,6 +6,7 @@
 # start, stop, power off; later recordings: pause/resume, complete wet runs from start to self power-off, a short run
 # with laundry that was already dry; by now 15 complete runs in four programmes: Eco, Cotton, Bedding XL, Down).
 # Everything marked "single recording" needs a second, labelled recording first.
+# An enum field may list confirmed_values: those values were verified on the appliance, the other values keep the field status.
 # Nothing in here may contain private data (no addresses of the board, no network names, no keys).
 protocol: macs
 title: Electrolux / AEG MACS bus (tumble dryer)
@@ -44,8 +45,8 @@ runs:
     byte: 1
     value: 0x60
     resume_after_state: {key: "2a/2252", byte: 1, value: 0x04}   # a start while the controller reports paused resumes the run
-    status: assumed
-    evidence: "51 00 60 00 00 1b 03 was sent when the start button was pressed; the controller then reported state 02 (running); repeated start messages within 60 s are merged; a start while the controller reports state 04 (paused) continues the same run (resume after a 3 h pause, 23:20; the resume message is identical to the start message); two recordings"
+    status: confirmed
+    evidence: "51 00 60 00 00 1b 03 was sent when the start button was pressed; the controller then reported state 02 (running); repeated start messages within 60 s are merged; a start while the controller reports state 04 (paused) continues the same run (resume after a 3 h pause, 23:20; the resume message is identical to the start message); two recordings; over all recordings 25 of 25 start messages were followed by state 02 within 47-54 ms, and the start button was pressed on request and timed twice"
   end:
     marker:                 # first device state after the start that is idle (03), cancelled (09) or off (0b)
       key: "2a/2252"
@@ -161,24 +162,24 @@ commands:
   - key: "22/2a51"
     name: panel_command
     title: Panel command (start / pause / selector)
-    status: assumed
-    evidence: "60 = start: 25 times, every one followed by state 02; pressed on request and timed by the user twice. A start while the controller reports state 04 (paused) resumes the run; the message is byte-identical, so start and resume cannot be told apart on the wire. 62 = pause: followed by state 04 within 50 ms in 6 of 7 cases (twice in the middle of a run, the door was then opened and closed and 60 resumed the run), once by 09 (cancelled) when sent in the ready state. 61 = programme selector turned: sent once before the first selection after power-on, after a programme has ended and during the anti-crease phase; every time (9 of 9) the controller answered with state 01 (ready), so it leaves the end state and ends the anti-crease phase. 61 and 62 were not pressed on request yet"
+    status: confirmed
+    evidence: "60 = start: 25 times, every one followed by state 02; pressed on request and timed by the user twice. A start while the controller reports state 04 (paused) resumes the run; the message is byte-identical, so start and resume cannot be told apart on the wire. 62 = pause: followed by state 04 within 50 ms in 6 of 7 cases (twice in the middle of a run, the door was then opened and closed and 60 resumed the run), once by 09 (cancelled) when sent in the ready state. 61 = programme selector turned: sent once before the first selection after power-on, after a programme has ended and during the anti-crease phase; every time (9 of 9) the controller answered with state 01 (ready), so it leaves the end state and ends the anti-crease phase. 61 and 62 were not pressed on request yet Checked against all recordings so far (268,000 frames, 51 board sessions): 60 was followed by state 02 within 47-54 ms 25 of 25 times (18 from ready, 7 from paused), 62 by state 04 in every case from a running programme, 61 by state 01 nine of nine times. Only 60 (start) counts as confirmed: it was pressed on request; 61 and 62 stay assumed until they were pressed on request too"
     fields:
-      - {byte: 1, kind: enum, enum: panel_action, name: action, label: Action, status: assumed}
+      - {byte: 1, kind: enum, enum: panel_action, name: action, label: Action, status: assumed, confirmed_values: [0x60]}
   - key: "22/2a53"
     name: power
     title: On / off (panel to controller)
-    status: assumed
-    evidence: "53 03 10 02 00 00 is followed within 50 ms by device state 0b (off): when the off button is pressed and also when the dryer switches itself off about 5 min after the end of a programme (28 times in all; twice the user confirmed at that moment that the display was off); 53 03 20 02 00 00 followed by state 0b came 6 s after a cancel (state 09); 53 03 00 02 00 00 is sent once at power-on and answered by the controller with 2a/2253 03 00 02 00 00"
+    status: confirmed
+    evidence: "53 03 10 02 00 00 is followed within 50 ms by device state 0b (off): when the off button is pressed and also when the dryer switches itself off about 5 min after the end of a programme (28 times in all; twice the user confirmed at that moment that the display was off); 53 03 20 02 00 00 followed by state 0b came 6 s after a cancel (state 09); 53 03 00 02 00 00 is sent once at power-on and answered by the controller with 2a/2253 03 00 02 00 00 Checked against all recordings so far (268,000 frames, 51 board sessions): argument 10 was followed by state 0b within 47-53 ms 29 of 29 times, argument 20 nine of nine times (not only after a cancel: also when the dryer was switched off in the ready state right after settings had been changed, and 2 s after a pause), so what separates 20 from 10 is open. Only 10 (off) counts as confirmed, because the user saw the display go off at that moment"
     fields:
-      - {byte: 1, kind: enum, enum: power_arg, name: power_arg, label: Argument, status: assumed}
+      - {byte: 1, kind: enum, enum: power_arg, name: power_arg, label: Argument, status: assumed, confirmed_values: [0x10]}
   - key: "2a/2252"
     name: device_state
     title: Device state (controller to panel)
-    status: assumed
-    evidence: "sent only when something changes. Byte 1: 03 right after the board gets power (about 5 s, then 01) and again when a programme has ended, 01 ready, 02 after start, 04 after stop, 09 after a cancel in the ready state, 0b when switched off (22/2a53 followed by state 0b, then the bus goes dead because the board is powered from it). Byte 2 during a run: 01 at the start, 02 when the temperature began to fall about 40 min before the drying end (cooling), 04 when the remaining time reached 0 and the drum started the anti-crease pattern; byte 5 was 05 in the cooling phase. Byte 8 is set when the drying phase ends and the anti-crease phase starts, with the door still closed, and is kept until the next start (also after power-off and at the next power-on): 70 once (Eco, the first complete run), 50 fourteen times (Eco, Cotton, Bedding XL, Down); 40 after a run that stopped after 5 min with laundry that was already dry. 50 came after drying phases that ran into the time limit and after ones that ended earlier, so it does not mark the time limit; what distinguishes 50 from 70 is open. Length of the phases (15 complete runs): the drying phase ends either when the laundry is dry or at a limit of 230 +- 2 min for Eco and Bedding XL (five runs) and about 242 min for Down (once). The cooling phase then lasts 41 min after the limit (four runs; 36 for Down), otherwise a short time that is the same for a programme: 1 min Eco (three runs), 10 min Bedding XL (three runs), 6 min Cotton, 16 and 26 min Down. The anti-crease phase lasts 30 min unless the selector is turned or the door opened. While the door is open during a run the state is 04 (paused) and closing it alone does not resume; start (60) does. Byte 6 bit 6 (0x40) is clear only in the cooling phase. Byte 6 bit 1 (0x02) is the door: 41 closed, 43 open (toggled 41/43 every 2.5 s while the door was opened and closed, set from the moment the door was opened until power-off, three times); it is also set for about 1 s after power-on and while off, before the controller reports a real state. The door bit was checked against the appliance: opening and closing the door on purpose toggled it, and the user confirmed opening the door right after the end of a run at the time the bit was set."
+    status: confirmed
+    evidence: "sent only when something changes. Byte 1: 03 right after the board gets power (about 5 s, then 01) and again when a programme has ended, 01 ready, 02 after start, 04 after stop, 09 after a cancel in the ready state, 0b when switched off (22/2a53 followed by state 0b, then the bus goes dead because the board is powered from it). Byte 2 during a run: 01 at the start, 02 when the temperature began to fall about 40 min before the drying end (cooling), 04 when the remaining time reached 0 and the drum started the anti-crease pattern; byte 5 was 05 in the cooling phase. Byte 8 is set when the drying phase ends and the anti-crease phase starts, with the door still closed, and is kept until the next start (also after power-off and at the next power-on): 70 once (Eco, the first complete run), 50 fourteen times (Eco, Cotton, Bedding XL, Down); 40 after a run that stopped after 5 min with laundry that was already dry. 50 came after drying phases that ran into the time limit and after ones that ended earlier, so it does not mark the time limit; what distinguishes 50 from 70 is open. Length of the phases (15 complete runs): the drying phase ends either when the laundry is dry or at a limit of 230 +- 2 min for Eco and Bedding XL (five runs) and about 242 min for Down (once). The cooling phase then lasts 41 min after the limit (four runs; 36 for Down), otherwise a short time that is the same for a programme: 1 min Eco (three runs), 10 min Bedding XL (three runs), 6 min Cotton, 16 and 26 min Down. The anti-crease phase lasts 30 min unless the selector is turned or the door opened. While the door is open during a run the state is 04 (paused) and closing it alone does not resume; start (60) does. Byte 6 bit 6 (0x40) is clear only in the cooling phase. Byte 6 bit 1 (0x02) is the door: 41 closed, 43 open (toggled 41/43 every 2.5 s while the door was opened and closed, set from the moment the door was opened until power-off, three times); it is also set for about 1 s after power-on and while off, before the controller reports a real state. The door bit was checked against the appliance: opening and closing the door on purpose toggled it, and the user confirmed opening the door right after the end of a run at the time the bit was set. Checked against all recordings so far (268,000 frames, 51 board sessions): byte 1 = 02 (running) follows every start that was pressed, 04 (paused) every pause and every door opening during a run, 0b (off) every power-off the user watched on the display; these three values count as confirmed, 01, 03 and 09 stay assumed. Byte 8 read as bits: 0x40 is set in every end code, 0x10 in every run that went through cooling and anti-crease (50, 70) and not in the run that ended after 5 min (40), 0x20 only once (70, a run that hit the time limit; three later runs that hit the limit gave 50), so byte 8 is probably a bit mask and bit 5 something that was only true in that one run (assumed). One 5-minute run with moisture readings of about 33 ended with state 03 and byte 8 = 00, the one with readings of 62-66 with 40: possibly empty drum against dry laundry (single recording each). Byte 5 = 05 is set from the start of the cooling phase, through anti-crease, and stays set in the ready state afterwards until the next start or power-off"
     fields:
-      - {byte: 1, kind: enum, enum: device_state, name: state, label: State, status: assumed}
+      - {byte: 1, kind: enum, enum: device_state, name: state, label: State, status: assumed, confirmed_values: [0x02, 0x04, 0x0b]}
       - {byte: 2, kind: enum, enum: run_phase, name: phase, label: Programme phase, status: assumed}
       - {byte: 5, kind: u8, name: state_b5, label: 05 in the cooling phase, status: unknown}
       - {byte: 6, kind: u8, name: state_b6, label: 41 normally, 43 door open, 03 or 43 while off or starting, status: unknown}
@@ -187,8 +188,8 @@ commands:
   - key: "2a/2256"
     name: time
     title: Time and programme data (controller to panel)
-    status: assumed
-    evidence: "byte 1 selects the layout. Layout 00: bytes 2-3 are the remaining time in minutes exactly as shown on the display (00 af = 2:55 for Eco and 00 86 = 2:14 for Cotton when selected; 00 ad = 2:53 at the moment the display changed to 2:53 after the start); two bytes: 01 04 = 260 was seen in a run that was extended, ff ff is sent when the dryer is switched off. The time is re-estimated two to three minutes after the start (Eco 2:55 became 73 to 112 min) and again later, up and down. Bytes 4-5 are an upper bound for it: at selection they are above the remaining time by an amount that depends on the programme (Refresh 0, Light ironing 15, Eco and most others 30, Cotton 50, Down 60, time drying 0), then they count down one per minute whatever the estimate does; when the estimate would exceed them they are raised to it, and when they ran out with laundry still wet a new budget was set (Bedding XL after 161 min: 235). In the cooling phase bytes 2-3 count the rest of that phase down to 0. Layout 05 counts down once a minute from 1d (29) to 0 during the anti-crease phase. Layout 02 is sent while ready, meaning open. Layout 03 is sent at power-on and at the start and end of the anti-crease phase: bytes 2-3 grew by exactly the hours of use in 0.1 h (1d f7 -> 1e 24 = +4.5 h during a run of 4 h 31 min), bytes 4-5 grew by 1 per run (f7 ... 0106 over 15 runs): an operating hours counter and a programme counter. Layout 04 is sent with every programme selection: byte 4 is 50 80 80 40 20 45 40 30 20 10 for programmes 1-10 and 00 for time drying, i.e. the maximum load in 0.1 kg (Mix Dry 5, Eco and Cotton 8, Easy care 4, Delicates 2, Bedding XL 4.5, Sportswear 4, Down 3, Light ironing 2, Refresh 1 kg); these are the loads the programme table of a sister model (same panel generation) lists for the programmes of the same names, which also supports the programme names. Bytes 2-3 of layout 04 are ff ff once a programme was started and 00 00 before"
+    status: confirmed
+    evidence: "byte 1 selects the layout. Layout 00: bytes 2-3 are the remaining time in minutes exactly as shown on the display (00 af = 2:55 for Eco and 00 86 = 2:14 for Cotton when selected; 00 ad = 2:53 at the moment the display changed to 2:53 after the start); two bytes: 01 04 = 260 was seen in a run that was extended, ff ff is sent when the dryer is switched off. The time is re-estimated two to three minutes after the start (Eco 2:55 became 73 to 112 min) and again later, up and down. Bytes 4-5 are an upper bound for it: at selection they are above the remaining time by an amount that depends on the programme (Refresh 0, Light ironing 15, Eco and most others 30, Cotton 50, Down 60, time drying 0), then they count down one per minute whatever the estimate does; when the estimate would exceed them they are raised to it, and when they ran out with laundry still wet a new budget was set (Bedding XL after 161 min: 235). In the cooling phase bytes 2-3 count the rest of that phase down to 0. Layout 05 counts down once a minute from 1d (29) to 0 during the anti-crease phase. Layout 02 is sent while ready, meaning open. Layout 03 is sent at power-on and at the start and end of the anti-crease phase: bytes 2-3 grew by exactly the hours of use in 0.1 h (1d f7 -> 1e 24 = +4.5 h during a run of 4 h 31 min), bytes 4-5 grew by 1 per run (f7 ... 0106 over 15 runs): an operating hours counter and a programme counter. Layout 04 is sent with every programme selection: byte 4 is 50 80 80 40 20 45 40 30 20 10 for programmes 1-10 and 00 for time drying, i.e. the maximum load in 0.1 kg (Mix Dry 5, Eco and Cotton 8, Easy care 4, Delicates 2, Bedding XL 4.5, Sportswear 4, Down 3, Light ironing 2, Refresh 1 kg); these are the loads the programme table of a sister model (same panel generation) lists for the programmes of the same names, which also supports the programme names. Bytes 2-3 of layout 04 are ff ff once a programme was started and 00 00 before The message counts as confirmed because its main value, the remaining time, was read off the display; the other layouts keep their own status. Layout 02 is also sent once at every start with bytes 2-3 = 00 00 and bytes 4-5 mostly 9f 00 (also 54 01, 69 01, 2e 01, 5c 00, 01 00, ff ff); on two days it came once a minute while the dryer was on without a programme running and bytes 2-3 counted down by 6 per minute of powered time (12 47 ... 11 a5, i.e. 10-s steps, about 13 h left at the first value), across several power cycles; what it counts is open"
     fields:
       - {byte: 1, kind: enum, enum: time_layout, name: layout, label: Layout, status: assumed}
       - {byte: 2, kind: u16, name: remaining, label: Remaining time, unit: min, when: {byte: 1, value: 0x00}, status: confirmed}
@@ -215,13 +216,13 @@ commands:
     name: wakeup_to_compressor
     title: Wake-up (controller to motor inverter board)
     status: assumed
-    evidence: "10 00 24 (8 times) and 10 01 (twice) at the start of a run; the motor inverter board answers with its own wake-up, a broadcast 10 00 23"
+    evidence: "10 00 24 (8 times) and 10 01 (twice) at the start of a run; the motor inverter board answers with its own wake-up, a broadcast 10 00 23 Over all recordings: 10 00 24 (62 times) is the wake-up; 10 01 (23 times, once per start) is a request for identification, answered within 50 ms by 22/3011 every time, after which the parameter blocks 30/2211 follow. The controller uses the same request towards the panel (2a/2210 = 01, answered by 22/2a11)"
     fields: []
   - key: "00/3010"
     name: wakeup_from_compressor
     title: Wake-up (motor inverter board, broadcast)
     status: assumed
-    evidence: "10 00 23, twice, only while the motor inverter board starts up"
+    evidence: "10 00 23, twice, only while the motor inverter board starts up Over all recordings 55 times, always 00 23: several times in a row while the board starts up at every programme start and after power-on; the same kind of announcement as 00/2210 and 00/2a10"
     fields: []
   - key: "22/3011"
     name: identification
@@ -233,14 +234,14 @@ commands:
   - key: "30/2211"
     name: parameter_blocks
     title: Parameter blocks (controller to motor inverter board)
-    status: unknown
-    evidence: "four long blocks 11 03 00 .. 11 03 03 plus a short 11 01 2e 00; looks like a parameter set for the motor inverter board, sent at every start, values not interpreted; byte-identical at all 23 starts recorded in four programmes, so it does not depend on the programme"
+    status: assumed
+    evidence: "four long blocks 11 03 00 .. 11 03 03 plus a short 11 01 2e 00; looks like a parameter set for the motor inverter board, sent at every start, values not interpreted; byte-identical at all 23 starts recorded in four programmes, so it does not depend on the programme Sequence at every start (23 of 23): wake-up 30/2210 00 24, announcement 00/3010, identification request 30/2210 01, identification 22/3011, then these four blocks numbered 00-03 in byte 1 and the short closing message 01 2e 00, then 30/2214 and the first drum command about 1.5 s later. So it is a configuration download to the motor inverter board after it identified itself (assumed); the values themselves are still not interpreted"
     fields: []
   - key: "30/2212"
     name: inverter_command
     title: Drum command (controller to motor inverter board)
     status: assumed
-    evidence: "sent about every 2 s while the bus is powered and changed whenever the drum changes: bytes 1-2 are a signed speed set point (07 30 = +1840 at the start, 0a c8 = +2760 with wet laundry, f5 38 / f8 d0 = -2760 / -1840 for a short reversal every 40 min, 07 8c / f8 74 = +-1932 for 5 s every 33 s in the anti-crease phase, 00 00 = stop). Speed and reversing depend on the programme (15 runs): Eco +2760, a 10 s reversal every 40.4 min; Cotton +2760, every 10.4 min; Down 0a 6c = +2668, every 10.4 min; Bedding XL 0b 24 = +2852 forward for 93 s, then 13 s backward (f4 dc), with a stop of about 4 s at each change, i.e. a full cycle every 1.9 min. Every run starts with 75 s at +1840 (136 s once, when the dryer was still warm); the status 22/3012 reports the same value as actual speed. Bytes 3-4 are 06 4a while turning and 09 e2 when stopping (ramp or braking profile?); byte 5 is 01 while the drum is enabled. 00 00 e6 06 4a 80 00 is the idle command before the start and after the end; two complete runs"
+    evidence: "sent about every 2 s while the bus is powered and changed whenever the drum changes: bytes 1-2 are a signed speed set point (07 30 = +1840 at the start, 0a c8 = +2760 with wet laundry, f5 38 / f8 d0 = -2760 / -1840 for a short reversal every 40 min, 07 8c / f8 74 = +-1932 for 5 s every 33 s in the anti-crease phase, 00 00 = stop). Speed and reversing depend on the programme (15 runs): Eco +2760, a 10 s reversal every 40.4 min; Cotton +2760, every 10.4 min; Down 0a 6c = +2668, every 10.4 min; Bedding XL 0b 24 = +2852 forward for 93 s, then 13 s backward (f4 dc), with a stop of about 4 s at each change, i.e. a full cycle every 1.9 min. Every run starts with 75 s at +1840 (136 s once, when the dryer was still warm); the status 22/3012 reports the same value as actual speed. Bytes 3-4 are 06 4a while turning and 09 e2 when stopping (ramp or braking profile?); byte 5 is 01 while the drum is enabled. 00 00 e6 06 4a 80 00 is the idle command before the start and after the end; two complete runs One more set point was seen once: 0a f6 = +2806 for about 30 min late in an Eco run that had been paused three times and extended"
     fields:
       - {byte: 1, kind: s16, name: speed_setpoint, label: Drum speed set point (sign = direction), status: assumed}
       - {byte: 3, kind: u16, name: profile, label: 064a turning / 09e2 stopping, status: unknown}
@@ -249,14 +250,14 @@ commands:
     name: inverter_status
     title: Drum status (motor inverter board to controller)
     status: assumed
-    evidence: "19-byte payload every 2 s while the bus is powered. Bytes 1-2: actual drum speed in the low 15 bits (8a c9 = 2761 for set point 2760, 87 8b = 1931 for 1932, 80 00 = stopped), bit 15 set once the set point is reached (clear while ramping up: 00 8c = 140). Bytes 3-4: current ramp set point. Byte 7: a temperature in deg C; it rose from 24 to 50-57 while drying before the lint filter was rinsed, to 68-85 afterwards (85 in the Down programme), and falls in the cooling phase; too hot for the laundry, so the sensor is probably at the motor or on this board, not in the drum air. Bytes 8-9: motor current (raw, probably mA): about 735 peak while starting, 300-660 at speed, 2-10 at rest. Bytes 10-11: motor power in W, always about 0.30 x bytes 8-9; checked against a power meter on the appliance at two levels: cooling phase (compressor off) 173 W here and 188 W at the meter, anti-crease phase 16 W and 19 W. Byte 6: 20 right before the board goes to standby after a run (the controller then sends 30/2214 three times and byte 7 reads 0). Bytes 14-15 and 16-17: the laundry moisture measurement (two channels): fell from about 320 to 120 during a wet run of 4.5 h, were 62-66 from the first minute with laundry that was already dry (the dryer then ended after 5 min); runs that ended by themselves did so at about 105-130. They are 0 while the drum stops or turns backward, for about 45 s after every (re)start in the forward direction and during the whole anti-crease phase; in Bedding XL, which reverses every 1.9 min, that leaves a reading in about 40 % of the messages whatever the laundry"
+    evidence: "19-byte payload every 2 s while the bus is powered. Bytes 1-2: actual drum speed in the low 15 bits (8a c9 = 2761 for set point 2760, 87 8b = 1931 for 1932, 80 00 = stopped), bit 15 set once the set point is reached (clear while ramping up: 00 8c = 140). Bytes 3-4: current ramp set point. Byte 7: a temperature in deg C; it rose from 24 to 50-57 while drying before the lint filter was rinsed, to 68-85 afterwards (85 in the Down programme), and falls in the cooling phase; too hot for the laundry, so the sensor is probably at the motor or on this board, not in the drum air. Bytes 8-9: motor current (raw, probably mA): about 735 peak while starting, 300-660 at speed, 2-10 at rest. Bytes 10-11: motor power in W, always about 0.30 x bytes 8-9; checked against a power meter on the appliance at two levels: cooling phase (compressor off) 173 W here and 188 W at the meter, anti-crease phase 16 W and 19 W. Byte 6: 20 right before the board goes to standby after a run (the controller then sends 30/2214 three times and byte 7 reads 0). Bytes 14-15 and 16-17: the laundry moisture measurement (two channels): fell from about 320 to 120 during a wet run of 4.5 h, were 62-66 from the first minute with laundry that was already dry (the dryer then ended after 5 min); runs that ended by themselves did so at about 105-130. They are 0 while the drum stops or turns backward, for about 45 s after every (re)start in the forward direction and during the whole anti-crease phase; in Bedding XL, which reverses every 1.9 min, that leaves a reading in about 40 % of the messages whatever the laundry The power counts as confirmed (two levels against a power meter, the meter reading 3-15 W more because it measures the whole appliance). Over 84,000 status messages with more than 100 raw units of current the ratio power / current has a median of 0.300 and is the same at every load (0.29 at 100-250, 0.30 at 400-900), so one of the two is computed from the other with a fixed factor; with the current in mA that factor is a fixed 300 V (assumed), which supports mA as the unit. Bytes 0, 5, 12 and 13 never changed (03, 00, 00, 00)"
     fields:
       - {byte: 1, kind: u16, mask: 0x7fff, name: speed, label: Drum speed (actual), status: assumed}
       - {byte: 1, bit: 7, name: at_setpoint, label: Speed set point reached, status: assumed}
       - {byte: 3, kind: s16, name: speed_ramp, label: Current ramp set point, status: assumed}
       - {byte: 7, kind: u8, name: temperature, label: Temperature (sensor position unknown), unit: "deg C", status: assumed}
       - {byte: 8, kind: u16, name: motor_current, label: "Motor current (raw, probably mA)", status: assumed}
-      - {byte: 10, kind: u16, name: motor_power, label: Motor power, unit: W, status: assumed}
+      - {byte: 10, kind: u16, name: motor_power, label: Motor power, unit: W, status: confirmed}
       - {byte: 14, kind: u16, name: moisture_a, label: "Laundry moisture, channel A (raw)", status: assumed}
       - {byte: 16, kind: u16, name: moisture_b, label: "Laundry moisture, channel B (raw)", status: assumed}
   - key: "30/2214"
@@ -274,8 +275,8 @@ commands:
   - key: "2a/2211"
     name: controller_identification
     title: Identification (controller to panel)
-    status: unknown
-    evidence: "11 01, once per power-on right after the panel identification"
+    status: assumed
+    evidence: "11 01, once per power-on right after the panel identification Same position in the sequence as 30/2211 towards the motor inverter board (which carries the parameter blocks there): what the controller sends to a node after that node identified itself. Towards the panel it is the single byte 01, so probably just the acknowledgement of the identification (assumed)"
     fields: []
   - key: "2a/2253"
     name: power_echo
@@ -285,21 +286,21 @@ commands:
     fields: []
   - key: "2a/2210"
     name: wakeup_to_panel
-    title: Wake-up (controller to panel)
-    status: unknown
-    evidence: "once per power-on, together with 00/2210 and 00/2a10"
+    title: Identification request (controller to panel)
+    status: assumed
+    evidence: "once per power-on, together with 00/2210 and 00/2a10 Payload 01, the same request the controller sends to the motor inverter board (30/2210 = 01, answered by the identification 22/3011 23 of 23 times); here the panel answers 70 ms later with its identification 22/2a11. So x10 with payload 01 asks a node for its identification (assumed; two power-ons recorded from the first byte)"
     fields: []
   - key: "00/2210"
     name: wakeup_from_controller
-    title: Wake-up (controller, broadcast)
-    status: unknown
-    evidence: "once per power-on, not acknowledged"
+    title: Start-up announcement (controller, broadcast)
+    status: assumed
+    evidence: "once per power-on, not acknowledged Payload 00 24. Each of the three nodes sends one such broadcast with its own address in the command when it starts (22 controller and 2a panel: 00 24; 30 motor inverter board: 00 23), so it is an announcement of the node, and the second byte possibly a protocol or software version (assumed; two power-ons recorded from the first byte)"
     fields: []
   - key: "00/2a10"
     name: wakeup_from_panel
-    title: Wake-up (panel, broadcast)
-    status: unknown
-    evidence: "once per power-on, not acknowledged"
+    title: Start-up announcement (panel, broadcast)
+    status: assumed
+    evidence: "once per power-on, not acknowledged Payload 00 24, see 00/2210: start-up announcement of the panel (assumed)"
     fields: []
   - key: "2a/2250"
     name: program_select_echo

@@ -120,6 +120,7 @@ def decode(protocol: str, ds: int, cmd: int, data: bytes, ack: int | None = None
             fields.append({"name": f["name"], "label": f.get("label", f["name"]), "value": v, "unit": f.get("unit"),
                            "status": f.get("status", entry["status"])})
             continue
+        st = f.get("status", entry["status"])
         if f.get("kind") in ("u16", "u16le", "s16"):
             if b + 1 >= len(data):
                 notes.append(f"{f['name']}: data too short ({len(data)} bytes)")
@@ -134,13 +135,14 @@ def decode(protocol: str, ds: int, cmd: int, data: bytes, ack: int | None = None
         elif f.get("kind") == "enum":
             label = spec.get("enums", {}).get(f["enum"], {}).get(f"0x{data[b]:02x}")
             v = label if label is not None else f"0x{data[b]:02x}"
+            if data[b] in f.get("confirmed_values", ()):   # single values verified on the appliance, the rest of the enum is not
+                st = "confirmed"
         else:
             v = data[b]
         if f.get("scale") and isinstance(v, (int, float)) and not isinstance(v, bool):
             v = round(v * f["scale"], 3)
         values[f["name"]] = v
-        fields.append({"name": f["name"], "label": f.get("label", f["name"]), "value": v, "unit": f.get("unit"),
-                       "status": f.get("status", entry["status"])})
+        fields.append({"name": f["name"], "label": f.get("label", f["name"]), "value": v, "unit": f.get("unit"), "status": st})
     return {**base, "name": entry["name"], "title": entry["title"], "status": entry["status"],
             "values": values, "fields": fields, "notes": notes}
 
@@ -163,6 +165,13 @@ def validate_spec(protocol: str) -> list[str]:
                 problems.append(f"{c['key']}.{f.get('name')}: bad status")
             if f.get("kind") == "enum" and f.get("enum") not in spec.get("enums", {}):
                 problems.append(f"{c['key']}.{f.get('name')}: unknown enum {f.get('enum')}")
+            if "confirmed_values" in f:
+                known = spec.get("enums", {}).get(f.get("enum"), {})
+                if f.get("kind") != "enum" or f.get("status") != "assumed":
+                    problems.append(f"{c['key']}.{f.get('name')}: confirmed_values needs an enum field with status assumed")
+                for cv in f["confirmed_values"]:
+                    if not isinstance(cv, int) or f"0x{cv:02x}" not in known:
+                        problems.append(f"{c['key']}.{f.get('name')}: confirmed value {cv!r} is not in the enum")
     for k, n in spec.get("devices", {}).items():
         if n.get("status") not in STATUS:
             problems.append(f"device {k}: bad status")
