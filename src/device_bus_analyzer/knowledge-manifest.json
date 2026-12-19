@@ -2,12 +2,12 @@
   "files": {
     "catalog.yaml": "261059ba3e207fb103b16e14a5209797c1f8049b2b6a75266f4d157a50717a9f",
     "firmware/bshdbus-analysis.example.yaml": "905083e8af839381d7e3a3b17dcc8662793db415098d1af5a509e4fd73743011",
-    "firmware/macs-analysis.example.yaml": "fedcb89c46f8695308cc9dee909b9c0e400087c1f94874f956412695a8bdb1c1",
+    "firmware/macs-analysis.example.yaml": "3c8e5e39b7ceb8bcc47521b5f617d212c1dc973f9fbebeb96c040910e15e5a74",
     "firmware/macs_recorder.h": "0cfc58b1eb0c99de06c893c9e6e78a3a4baca9456757a6f3686e6d9c8c225dd9",
     "spec/bshdbus.yaml": "4cbf12d93e1c13563eca75f76a6b6c943d0a72aa0dfbc2e27d8cac41e9f659f1",
-    "spec/macs.yaml": "8073d6c03fd403e44c035e7258d7b5467b81465a72598f9088b3c57bac217d43"
+    "spec/macs.yaml": "fb377ff017444d0e8433f64f6d15ac701bd3e32b6ae6470a602a8acbe602e0c9"
   },
   "format": 1,
-  "revision": "8d068023292d1bb4",
-  "version": "2026-12-19.5"
+  "revision": "cd4594af4fedc43c",
+  "version": "2026-12-19.6"
 }
