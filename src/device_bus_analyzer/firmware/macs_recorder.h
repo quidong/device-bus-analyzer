@@ -57,7 +57,7 @@ class Recorder {
   Counters c;
   uint32_t seq = 0, bursts = 0, bytes_total = 0;
   // Zuletzt gesehene Werte (nur für HA-Sensoren, Status "assumed", siehe spec/macs.yaml)
-  int state = -1;           // 2a/2252 Byte 1: 0b aus, 01 bereit, 02 läuft, 04 pausiert
+  int state = -1;           // 2a/2252 Byte 1: 0b aus, 03 Leerlauf/Ende, 01 bereit, 02 läuft, 04 pausiert, 09 abgebrochen
   int program = -1;         // 22/2a50 Byte 13 (Kurzform beim Einschalten: Byte 1) und 2a/2250: Programmnummer
   int last_command = -1;    // 22/2a51 Byte 1: 60 Start, 61 angewählt, 62 Stopp
   bool inverter_seen = false;  // Verkehr vom Motor-Inverter-Board (0x30) gesehen

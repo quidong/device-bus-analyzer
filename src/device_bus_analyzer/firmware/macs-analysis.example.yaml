@@ -331,7 +331,7 @@ binary_sensor:
   - platform: template
     name: "Gerät versorgt"
     lambda: return id(v12_raw).state > 9.0;
-  # Läuft: Gerätezustand 02 (angenommen, aus einer Aufnahme: 01 bereit, 02 läuft, 04 pausiert, 0b aus)
+  # Läuft: Gerätezustand 02 (angenommen: 01 bereit, 02 läuft, 04 pausiert, 03 Leerlauf/Ende, 09 abgebrochen, 0b aus)
   - platform: template
     name: "Läuft"
     device_class: running
@@ -400,6 +400,8 @@ text_sensor:
         case 0x01: return std::string("bereit");
         case 0x02: return std::string("läuft");
         case 0x04: return std::string("pausiert");
+        case 0x03: return std::string("Leerlauf / Ende");
+        case 0x09: return std::string("abgebrochen");
         case -1: return {};
         default: return str_sprintf("unbekannt (0x%02X)", macs::rec().state);
       }
