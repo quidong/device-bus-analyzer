@@ -342,7 +342,7 @@ binary_sensor:
     lambda: return macs::rec().inverter_seen;
 
 text_sensor:
-  # Programmphase: 2a/2252 Byte 2 (angenommen). "Knitterschutz" = Trocknen und Abkühlen sind vorbei, die Wäsche kann raus.
+  # Programmphase: 2a/2252 Byte 2 (bestätigt). "Knitterschutz" = Trocknen und Abkühlen sind vorbei, die Wäsche kann raus.
   - platform: template
     name: "Phase"
     icon: mdi:progress-clock

@@ -371,7 +371,7 @@ def test_verified_fields_are_confirmed():
     assert sel["drying_time"] == sel["delayed_start"] == sel["delayed_start_set"] == "confirmed"
     st = {f["name"]: f["status"] for f in spec.decode(
         "macs", 0x2A, 0x2252, bytes.fromhex("030204000005430050"))["fields"]}
-    assert st["door_open"] == "confirmed" and st["state"] == "confirmed" and st["phase"] == st["end_type"] == "assumed"
+    assert st["door_open"] == "confirmed" and st["state"] == st["phase"] == "confirmed" and st["end_type"] == "assumed"
 
 
 def test_single_enum_values_can_be_confirmed():
