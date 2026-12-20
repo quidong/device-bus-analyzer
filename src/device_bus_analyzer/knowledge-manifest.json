@@ -5,9 +5,9 @@
     "firmware/macs-analysis.example.yaml": "3c8e5e39b7ceb8bcc47521b5f617d212c1dc973f9fbebeb96c040910e15e5a74",
     "firmware/macs_recorder.h": "0cfc58b1eb0c99de06c893c9e6e78a3a4baca9456757a6f3686e6d9c8c225dd9",
     "spec/bshdbus.yaml": "696ab9ae2a04f946aa55b673b07c017fb63a8a9fb7daf9c531bc178f2ac5d051",
-    "spec/macs.yaml": "fb377ff017444d0e8433f64f6d15ac701bd3e32b6ae6470a602a8acbe602e0c9"
+    "spec/macs.yaml": "326d88ee4cfbe9c4a86d04e8124db298e735b90df8896b7be701b427a341ca16"
   },
   "format": 1,
-  "revision": "f36fa9838550427d",
-  "version": "2026-12-19.7"
+  "revision": "3143d33c54ec5a6d",
+  "version": "2026-12-20.1"
 }
