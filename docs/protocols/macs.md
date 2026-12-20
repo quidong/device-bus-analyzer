@@ -64,9 +64,9 @@ C9 DD SS LL <payload, LL bytes> XX          DD destination, SS source, XX = XOR 
 | `2a/225f` | heartbeat `5f 03`, every 3 s, always acknowledged | confirmed |
 | `22/2a50` | programme selection; byte 0 = layout (`03` full, `02` short request `02 <programme>` once at power-on); byte 13 = programme number 1…10, byte 7 drying time, bytes 8-10 delayed start | confirmed |
 | `2a/2250` | answer to the short request at power-on: the stored settings of that programme, byte-identical to the full selection that follows (three power-ons) | assumed |
-| `22/2a51` | panel command: `60` start (also resume), `61` programme selector turned (leaves the end state or the anti-crease phase, controller answers with state `01`), `62` pause (cancel while ready) | confirmed (`60` start; `61`, `62` assumed) |
+| `22/2a51` | panel command: `60` start (also resume), `61` programme selector turned (leaves the end state or the anti-crease phase, controller answers with state `01`), `62` pause (cancel while ready) | confirmed (`60` start, `62` pause; `61` assumed) |
 | `2a/2252` | device state (byte 1): `0b` off, `03` idle after power-on or after the programme ended, `01` ready, `02` running, `04` paused, `09` cancelled; byte 2 = phase (`01` drying, `02` cooling, `04` anti-crease); byte 6 bit 1 = door open (**confirmed**); byte 8 = set when drying ends (`70`, `50`: meaning open; `40` early, laundry already dry); byte 8 is probably a bit mask (`0x40` ended, `0x10` went through cooling and anti-crease, `0x20` seen once) | confirmed (`02` running, `04` paused, `0b` off, door bit; the rest assumed) |
-| `22/2a53` | on/off from the panel: `10` off (button and self power-off), `20` off after a cancel, `00` once at power-on; `20` was also seen when switching off right after a pause or after settings were changed, so what separates it from `10` is open | confirmed (`10` off; `20`, `00` assumed) |
+| `22/2a53` | on/off from the panel: `20` off button, `10` the dryer switches itself off (5 min without input, also after a programme), `00` once at power-on | confirmed (`10`, `20` off; `00` assumed) |
 | `22/3011` | motor inverter board identification `M1IB1606` | confirmed |
 | `30/2210`, `00/3010`, `30/2214`, `22/3014` | wake-up and query handshake with the motor inverter board | assumed / unknown |
 | `2a/2256` | time, byte 1 = layout. Layout `00`: **bytes 2-3 = remaining time in minutes as on the display** (`ffff` = none), bytes 4-5 = its upper bound, counting down; layout `05`: anti-crease countdown; `02` while ready; `03` counters; `04`: byte 4 = maximum load of the selected programme in 0.1 kg | confirmed (remaining time) / assumed |
@@ -88,9 +88,9 @@ in the recording itself and not only in somebody's notes.
 
 | # | Test at the dryer (set a marker for every step) | Confirms / decides | Effort |
 |---|---|---|---|
-| 1 | Start a programme, press pause three times with 10 s in between, resume with start each time | `22/2a51 = 62`, state `04`, resume | 3 min |
+| 1 | Start a programme, press pause three times with 10 s in between, resume with start each time | `22/2a51 = 62`, state `04`, resume | done: `62` and state `04` confirmed |
 | 2 | After a programme has ended and once during anti-crease: turn the selector | `22/2a51 = 61`, state `01` and `03` | 2 min |
-| 3 | Switch off with the button in four situations: ready and untouched, ready after changing an option, paused, and let it switch itself off | `22/2a53` `10` against `20`, `00` at power-on | 10 min |
+| 3 | Switch off with the button in four situations: ready and untouched, ready after changing an option, paused, and let it switch itself off | `22/2a53` `10` against `20`, `00` at power-on | done: `20` = button, `10` = self power-off |
 | 4 | Pause in the ready state (cancel) | state `09` | 1 min |
 | 5 | Press every option button on its own and say its name; step the dryness level and read the name off the panel | `22/2a50` bytes 5, 6, 8, 16 and the dryness names, the masks in `22/2a55` | 10 min |
 | 6 | Set a delayed start of 30 min, start, wait until it runs | state during the delay, `2a/2256` layout `02` (a countdown in 10-s steps was seen there) | 35 min, mostly waiting |

@@ -257,7 +257,7 @@ def test_drum_command_and_status_are_signed_and_masked():
 
 
 def test_power_arguments():
-    for raw, label in ((0x10, "off"), (0x20, "off after cancel"), (0x00, "synchronise (power-on)")):
+    for raw, label in ((0x10, "off (switched itself off)"), (0x20, "off (off button)"), (0x00, "synchronise (power-on)")):
         assert spec.decode("macs", 0x22, 0x2A53, bytes([0x03, raw, 0x02, 0, 0]))["values"]["power_arg"] == label
 
 
@@ -381,9 +381,11 @@ def test_single_enum_values_can_be_confirmed():
         d = spec.decode("macs", ds, cmd, bytes.fromhex(h))
         return d["status"], next(f["status"] for f in d["fields"] if f["name"] == name)
     assert st(0x22, 0x2A51, "006000001b03", "action") == ("confirmed", "confirmed")
-    assert st(0x22, 0x2A51, "0062", "action") == st(0x22, 0x2A51, "0061", "action") == ("confirmed", "assumed")
+    assert st(0x22, 0x2A51, "0062", "action") == ("confirmed", "confirmed")      # pause: pressed three times on purpose
+    assert st(0x22, 0x2A51, "0061", "action") == ("confirmed", "assumed")
     assert st(0x22, 0x2A53, "0310020000", "power_arg") == ("confirmed", "confirmed")
-    assert st(0x22, 0x2A53, "0320020000", "power_arg") == st(0x22, 0x2A53, "0300020000", "power_arg") == ("confirmed", "assumed")
+    assert st(0x22, 0x2A53, "0320020000", "power_arg") == ("confirmed", "confirmed")   # off button: pressed four times on purpose
+    assert st(0x22, 0x2A53, "0300020000", "power_arg") == ("confirmed", "assumed")
     assert st(0x22, 0x3012, "038ac80ac8000037023500ad000001310143", "motor_power") == ("assumed", "confirmed")
     assert st(0x22, 0x3012, "038ac80ac8000037023500ad000001310143", "motor_current") == ("assumed", "assumed")
     assert spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("030000af00cd"))["status"] == "confirmed"
