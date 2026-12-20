@@ -96,7 +96,7 @@ in the recording itself and not only in somebody's notes.
 | 6 | Set a delayed start of 30 min, start, wait until it runs | state during the delay, `2a/2256` layout `02` (a countdown in 10-s steps was seen there) | 35 min, mostly waiting |
 | 7 | Select programme A, switch off, switch on; repeat with programme B | short form of `22/2a50` at power-on, `2a/2250` | 3 min |
 | 8 | During a normal run note the time when the display or the sound changes: cooling begins, remaining time 0, anti-crease ends | phases `02` and `04`, layout `05` | phases done (confirmed by the owner); layout `05` still open |
-| 9 | At the end of every run note which indicators are lit (empty tank, clean filter, condenser) | bits of byte 8 in `2a/2252` (`70` against `50`) | no extra time |
+| 9 | At the end of every run note which indicators are lit (empty tank, clean filter, condenser) | bits of byte 8 in `2a/2252` (`70` against `50`) | one data point: filter and tank symbols lit with `50`; a run with `70` is still needed |
 | 10 | Start once with an empty drum and once with dry laundry | end code `00` against `40`, lower end of the moisture scale | 2 x 6 min |
 | 11 | Count the drum turns for 60 s at the start (set point 1840) and later (2760) | unit of the drum speed (gear ratio) | 3 min |
 | 12 | Open the door in the middle of a run and measure laundry and drum air with a thermometer | where the temperature in `22/3012` byte 7 is not measured | 3 min |
