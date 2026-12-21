@@ -456,3 +456,14 @@ def test_run_remaining_time_reads_two_bytes_and_skips_ffff(store):
     _ingest(store, sid, 281.0, next(n), 0x2A, 0x22, state_full(0x0B))
     r = store.runs("tr")[-1]
     assert (r["remaining_start_min"], r["remaining_end_min"]) == (260, 0x45)
+
+
+def test_findings_from_the_recordings_alone():
+    """Programme counter confirmed by counting completed runs; dryness mask and 'drying over' flag assumed."""
+    f = lambda ds, cmd, h: {x["name"]: x["status"] for x in spec.decode("macs", ds, cmd, bytes.fromhex(h))["fields"]}
+    cnt = f(0x2A, 0x2256, "03031fc90106")
+    assert cnt["programme_count"] == "confirmed" and cnt["operating_hours"] == "assumed"
+    assert f(0x22, 0x2A55, "031600000026" "1a78cf00190900")["dryness_choices"] == "assumed"
+    assert f(0x2A, 0x2252, "030202000005010000")["state_b5"] == "assumed"
+    v = spec.decode("macs", 0x2A, 0x2256, bytes.fromhex("03031fc90106"))["values"]
+    assert v["programme_count"] == 262 and v["operating_hours"] == 813.7

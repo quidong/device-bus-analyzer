@@ -92,16 +92,21 @@ in the recording itself and not only in somebody's notes.
 | 2 | After a programme has ended and once during anti-crease: turn the selector | `22/2a51 = 61`, state `01` and `03` | 2 min |
 | 3 | Switch off with the button in four situations: ready and untouched, ready after changing an option, paused, and let it switch itself off | `22/2a53` `10` against `20`, `00` at power-on | done: `20` = button, `10` = self power-off |
 | 4 | Pause in the ready state (cancel) | state `09` | 1 min |
-| 5 | Press every option button on its own and say its name; step the dryness level and read the name off the panel | `22/2a50` bytes 5, 6, 8, 16 and the dryness names, the masks in `22/2a55` | 10 min |
+| 5 | Press every option button on its own and say its name; step the dryness level and read the name off the panel | `22/2a50` bytes 5, 6, 8, 16 and the dryness names, the masks in `22/2a55` | 10 min; byte 6 of `22/2a50` is expected to be the anti-crease or the signal button |
 | 6 | Set a delayed start of 30 min, start, wait until it runs | state during the delay, `2a/2256` layout `02` (a countdown in 10-s steps was seen there) | 35 min, mostly waiting |
 | 7 | Select programme A, switch off, switch on; repeat with programme B | short form of `22/2a50` at power-on, `2a/2250` | 3 min |
 | 8 | During a normal run note the time when the display or the sound changes: cooling begins, remaining time 0, anti-crease ends | phases `02` and `04`, layout `05` | phases done (confirmed by the owner); layout `05` still open |
-| 9 | At the end of every run note which indicators are lit (empty tank, clean filter, condenser) | bits of byte 8 in `2a/2252` (`70` against `50`) | one data point: filter and tank symbols lit with `50`; a run with `70` is still needed |
+| 9 | At the end of every run note which indicators are lit (empty tank, clean filter, condenser) | bits of byte 8 in `2a/2252` (`70` against `50`) | one data point: filter and tank symbols lit with `50`; expected: `0x40` filter, `0x10` tank, `0x20` a third indicator (condenser?), so watch for a third symbol |
 | 10 | Start once with an empty drum and once with dry laundry | end code `00` against `40`, lower end of the moisture scale | 2 x 6 min |
 | 11 | Count the drum turns for 60 s at the start (set point 1840) and later (2760) | unit of the drum speed (gear ratio) | 3 min |
 | 12 | Open the door in the middle of a run and measure laundry and drum air with a thermometer | where the temperature in `22/3012` byte 7 is not measured | 3 min |
 | 13 | Compare the maximum loads with the programme table in the manual of this model | `2a/2256` layout `04` | no dryer needed |
 | 14 | When an indicator such as "tank full" stops a run by itself, note the time | `2a/2257` (alarm) | when it happens |
+
+Assumptions that came from the recordings alone (no test yet): the dryness mask in `22/2a55` byte 1 (bit n = level n),
+byte 5 of `2a/2252` (= drying phase over), bit 6 of its byte 6 (set while the end depends on the moisture, clear while
+a fixed time runs), bit 7 in byte 5 of the drum command (idle), the two moisture channels as one quantity. The programme
+counter in `2a/2256` layout `03` is confirmed (+17 for 17 completed programmes).
 
 Still open after these tests and only reachable by more data: the parameter blocks `30/2211`, `30/2214` / `22/3014`,
 the two moisture channels as a physical unit, bytes 3-4 of the drum command.
