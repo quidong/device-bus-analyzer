@@ -86,7 +86,8 @@ def test_remaining_time_is_hours_and_minutes(minutes):
     assert d["values"]["remaining_min"] == minutes
     assert d["values"]["remaining_h"] * 60 + d["values"]["remaining_m"] == minutes
     assert {f["name"]: f["status"] for f in d["fields"]} == {
-        "remaining_min": "confirmed", "remaining_h": "confirmed", "remaining_m": "confirmed"}
+        "remaining_min": "confirmed", "remaining_h": "confirmed", "remaining_m": "confirmed",
+        "energy_forecast": "assumed", "water_forecast": "assumed"}
 
 
 def test_recorded_remaining_time_frame():
@@ -164,7 +165,7 @@ def test_audit_statuses_after_the_review():
 
 def test_previously_missing_commands_are_in_the_spec():
     idx = spec.load_spec("bshdbus")["_index"]
-    assert idx["17/1001"]["status"] == "unknown" and idx["25/1013"]["status"] == "unknown"
+    assert idx["17/1001"]["status"] == "unknown" and idx["25/1013"]["status"] == "assumed"   # start flag repeated by the module
 
 
 def test_run_without_program_selection_uses_the_power_on_echo(store):
@@ -368,4 +369,4 @@ def test_findings_of_the_fourteen_run_analysis_are_in_the_spec():
     ph = idx["25/2005"]["evidence"]
     assert "35.4 to 35.5 min" in ph and "59.4 to 59.6 min" in ph and "EasyClean" in ph and "pulse 10" in ph
     assert "404c" in idx["25/2008"]["evidence"] and "34 after pulse 18" in idx["25/2008"]["evidence"]
-    assert "33 of 33 runs" in idx["25/2012"]["evidence"] and idx["25/2012"]["status"] == "unknown"
+    assert "33 of 33 runs" in idx["25/2012"]["evidence"] and idx["25/2012"]["status"] == "assumed"   # awake state of the module

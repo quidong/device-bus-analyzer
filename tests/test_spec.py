@@ -114,3 +114,29 @@ def test_verifying_guide_exists_and_spec_titles_are_unique():
     assert "n of m" in (Path(__file__).parent.parent / "docs" / "VERIFYING.md").read_text()
     titles = [c["title"] for c in spec.load_spec("bshdbus")["commands"]]
     assert len(titles) == len(set(titles))      # 17/1014 once carried the title of 25/2009
+
+
+def test_hypotheses_from_the_content_review_are_decoded_as_assumed():
+    """Module awake, start flags, start echo and the two forecast bytes: named, but none of them confirmed."""
+    d = spec.decode("bshdbus", 0x25, 0x2012, b"\x01")
+    assert d["status"] == "assumed" and d["values"] == {"awake": 1}
+    f = spec.decode("bshdbus", 0x25, 0x2004, bytes.fromhex("800000"))["values"]
+    assert f == {"start_taken": True, "programme_active": False}
+    assert spec.decode("bshdbus", 0x25, 0x2004, bytes.fromhex("200000"))["values"] == {"start_taken": False, "programme_active": True}
+    assert spec.decode("bshdbus", 0x25, 0x1013, b"\x01")["values"] == {"start_echo": 1}
+    t = spec.decode("bshdbus", 0x25, 0x2008, bytes.fromhex("d23030031e00031e"))      # Eco: 210 min, 48 % / 48 %
+    assert (t["values"]["energy_forecast"], t["values"]["water_forecast"], t["status"]) == (48, 48, "confirmed")
+    st = {x["name"]: x["status"] for x in t["fields"]}
+    assert st["energy_forecast"] == st["water_forecast"] == "assumed" and st["remaining_min"] == "confirmed"
+
+
+def test_content_review_evidence_is_in_the_spec():
+    idx = spec.load_spec("bshdbus")["_index"]
+    assert "39 of 40" in idx["25/2012"]["evidence"] and "39 of 39" in idx["25/2004"]["evidence"]
+    assert "sub-step" in idx["25/2009"]["evidence"] and "10xx" in idx["25/1013"]["evidence"]
+    assert "percent" in idx["25/2008"]["evidence"] and "block of appliance settings" in idx["25/1017"]["evidence"]
+    assert "left to right" in idx["25/2011"]["evidence"] and "nested" in idx["25/2015"]["evidence"]
+    for k in ("25/2012", "25/2009", "25/2004", "25/1013", "25/2008", "25/1017", "25/2011", "25/2015"):
+        assert len(idx[k]["verify"]) > 40, k
+    assert {idx[k]["status"] for k in ("25/2012", "25/2004", "25/1013", "25/2009", "25/2011")} == {"assumed"}
+    assert idx["25/1017"]["status"] == idx["25/2015"]["status"] == "unknown"       # two readings each, none tested
